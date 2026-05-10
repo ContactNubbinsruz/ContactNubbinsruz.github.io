@@ -1,0 +1,22 @@
+[
+  {
+    "id": "first-post",
+    "title": "First post — what this blog is for",
+    "date": "2026-05-05",
+    "file": "posts/first-post.md"
+  },
+
+  {
+    "id": "storage-galore",
+    "title": "Storage Galore",
+    "date": "2026-05-07",
+    "file": "posts/storage-galore.md"
+  },
+
+  {
+    "id": "last-cat",
+    "title": "The Last Cat...",
+    "date": "2026-05-00",
+    "file": "posts/last-cat.md"
+  }
+]
