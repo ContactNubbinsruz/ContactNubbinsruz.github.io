@@ -1,0 +1,42 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>yt → mp3</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700&family=Geist+Mono:wght@300;400&display=swap" rel=stylesheet>
+<style>
+:root{--bg:#060810;--bd:rgba(255,255,255,.08);--fg:#e8e6f0;--mu:#7a788a;--ac:#a89cc8}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--fg);font:300 .9rem 'Geist Mono',monospace;min-height:100vh;display:grid;place-items:center}
+canvas{position:fixed;inset:0;pointer-events:none}
+main{position:relative;width:min(90vw,520px);animation:up .9s ease both}
+@keyframes up{from{opacity:0;transform:translateY(14px)}}
+h1{font:700 clamp(2.2rem,6vw,3.4rem)/1.05 Syne,sans-serif;letter-spacing:-.03em;color:#fff}
+.tag{display:inline-block;margin:12px 0 32px;font-size:.7rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ac);border:1px solid rgba(168,156,200,.3);background:rgba(168,156,200,.15);padding:4px 10px;border-radius:2px}
+input,button{width:100%;font:inherit;padding:14px 18px;border-radius:4px;border:1px solid var(--bd);margin-bottom:10px}
+input{background:rgba(255,255,255,.03);color:var(--fg)}
+input:focus{outline:0;border-color:rgba(168,156,200,.4)}
+button{background:none;color:var(--ac);border-color:rgba(168,156,200,.3);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:.2s}
+button:hover{background:rgba(168,156,200,.1)}button:disabled{opacity:.5}
+#s{color:var(--mu);font-size:.78rem;min-height:1.2em}
+</style>
+<canvas id=c></canvas>
+<main><span class=tag>yt → mp3</span>
+<input id=u placeholder="paste youtube link" autofocus>
+<button id=b>convert</button><div id=s></div></main>
+<script>
+const API="https://cobalt.cloudwaddie.com"; // any cobalt instance, see cobalt.directory
+const c=document.getElementById("c"),x=c.getContext("2d");let W,H;
+const st=Array.from({length:90},()=>({x:Math.random(),y:Math.random(),r:Math.random()+.3,v:Math.random()*2e-4+5e-5}));
+(onresize=()=>{W=c.width=innerWidth;H=c.height=innerHeight})();
+(function f(){x.clearRect(0,0,W,H);x.fillStyle="rgba(232,230,240,.5)";
+ for(const p of st){p.y=(p.y+p.v)%1;x.beginPath();x.arc(p.x*W,p.y*H,p.r,0,7);x.fill()}requestAnimationFrame(f)})();
+b.onclick=async()=>{
+ if(!u.value.trim())return;
+ b.disabled=true;s.textContent="converting...";
+ try{
+  const r=await(await fetch(API,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({url:u.value.trim(),downloadMode:"audio",audioFormat:"mp3"})})).json();
+  if(!r.url)throw 0;
+  const a=document.createElement("a");a.href=r.url;a.click();s.textContent="done ✓";
+ }catch{s.textContent="failed :("}
+ b.disabled=false;
+};
+u.onkeydown=e=>e.key=="Enter"&&b.click();
+</script>
