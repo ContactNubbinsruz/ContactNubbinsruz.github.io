@@ -38,5 +38,5 @@ b.onclick=async()=>{
  }catch{s.textContent="failed :("}
  b.disabled=false;
 };
-u.onkeydown=e=>e.key=="Enter"&&b.click();
+u.onkeydown=e=>{if(e.key=="Enter")b.click()};
 </script>
