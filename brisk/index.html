@@ -1074,6 +1074,7 @@
     <button onclick="switchTab('overview', this)">Overview</button>
     <button class="active" onclick="switchTab('guide', this)">Guide</button>
     <button onclick="switchTab('reference', this)">Reference</button>
+    <button onclick="switchTab('modules', this)">Modules</button>
     <button onclick="switchTab('internals', this)">Internals</button>
     <button onclick="switchTab('demos', this)">Demos</button>
   </nav>
@@ -1150,9 +1151,7 @@
       <div class="prose">
         <p>Milestones 1–7 are done and diff-tested: the full expression language, collections, iteration,
         classes, modules with cycles and BigInt constants, plus a mark-sweep GC with a gray worklist that has
-        been validated under stress and sanitizers. The standard library currently ships <span class="ic">math</span>;
-        <span class="ic">io os time json random re</span> are next on the roadmap, followed by shape-based
-        instance layout and inline caches in the native VM.</p>
+        been validated under stress and sanitizers. The standard library is listed in the Modules tab.</p>
       </div>
       <div class="callout ok">
         <div class="callout-title">In this build</div>
@@ -1644,6 +1643,162 @@ print(len(str(f)));                # how long is that?
 
     </div>
   </div>
+  <!-- ═══════════════ MODULES ═══════════════ -->
+  <div class="panel" id="tab-modules">
+    <div class="chip-index" data-chips></div>
+    <div class="prose" style="margin-top:20px"><p>All built-in modules. Load one with <span class="ic">import name;</span> or <span class="ic">from name import a, b;</span>.</p></div>
+    <div class="sec anchor-target" id="m-std">
+      <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">std</h2></div>
+      <div class="prose"><p>Every core built-in, grouped under one namespace. No import needed.</p></div>
+      <div class="table-scroll"><table class="ref-table"><tbody><tr><td class="mono">print input type exit</td><td>I/O and process</td></tr><tr><td class="mono">str int float bool list dict</td><td>conversions</td></tr><tr><td class="mono">len range enumerate zip sorted any all</td><td>sequences</td></tr><tr><td class="mono">min max sum abs round</td><td>numbers</td></tr><tr><td class="mono">std.math</td><td>the math module</td></tr></tbody></table></div>
+<script type="text/plain" class="cb-src" data-label="std.bk">
+print(std.len([1, 2, 3]), std.max(4, 9), std.math.sqrt(16.0));
+</script>
+<script type="text/plain" class="cb-out" data-label="$ brisk std.bkc">
+3 9 4.0
+</script>
+    </div>
+    <div class="sec anchor-target" id="m-math">
+      <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">math</h2></div>
+      <div class="prose"><p>Constants and floating-point functions.</p></div>
+      <div class="table-scroll"><table class="ref-table"><tbody><tr><td class="mono">pi  e</td><td>constants</td></tr><tr><td class="mono">sqrt exp log pow</td><td>roots, powers, natural log</td></tr><tr><td class="mono">sin cos tan</td><td>radians</td></tr><tr><td class="mono">floor ceil</td><td>return ints</td></tr></tbody></table></div>
+<script type="text/plain" class="cb-src" data-label="math.bk">
+from math import sqrt, pi, floor;
+print(sqrt(2.0), floor(pi));
+</script>
+<script type="text/plain" class="cb-out" data-label="$ brisk math.bkc">
+1.4142135623730951 3
+</script>
+    </div>
+    <div class="sec anchor-target" id="m-io">
+      <div class="sec-head"><span class="sec-num">03</span><h2 class="sec-title">io</h2></div>
+      <div class="prose"><p>Whole-file text I/O. Failures raise IOError.</p></div>
+      <div class="table-scroll"><table class="ref-table"><tbody><tr><td class="mono">read(path)</td><td>file as a str</td></tr><tr><td class="mono">lines(path)</td><td>list of lines</td></tr><tr><td class="mono">write(path, s)</td><td>create or overwrite</td></tr><tr><td class="mono">append(path, s)</td><td>add to the end</td></tr><tr><td class="mono">exists(path)</td><td>bool</td></tr><tr><td class="mono">remove(path)</td><td>delete a file</td></tr></tbody></table></div>
+<script type="text/plain" class="cb-src" data-label="io.bk">
+import io;
+io.write("notes.txt", "a\nb\n");
+io.append("notes.txt", "c\n");
+print(io.lines("notes.txt"));
+io.remove("notes.txt");
+print(io.exists("notes.txt"));
+</script>
+<script type="text/plain" class="cb-out" data-label="$ brisk io.bkc">
+["a", "b", "c"]
+false
+</script>
+    </div>
+    <div class="sec anchor-target" id="m-os">
+      <div class="sec-head"><span class="sec-num">04</span><h2 class="sec-title">os</h2></div>
+      <div class="prose"><p>Environment and directories.</p></div>
+      <div class="table-scroll"><table class="ref-table"><tbody><tr><td class="mono">getenv(key, df)</td><td>variable, or df (default nil)</td></tr><tr><td class="mono">cwd()</td><td>working directory</td></tr><tr><td class="mono">mkdir(path)</td><td>make a directory</td></tr><tr><td class="mono">listdir(path)</td><td>sorted names</td></tr></tbody></table></div>
+<script type="text/plain" class="cb-src" data-label="os.bk">
+import os;
+print(os.getenv("NO_SUCH_VAR", "fallback"));
+</script>
+<script type="text/plain" class="cb-out" data-label="$ brisk os.bkc">
+fallback
+</script>
+    </div>
+    <div class="sec anchor-target" id="m-time">
+      <div class="sec-head"><span class="sec-num">05</span><h2 class="sec-title">time</h2></div>
+      <div class="prose"><p>Clocks and sleeping. Values are float seconds.</p></div>
+      <div class="table-scroll"><table class="ref-table"><tbody><tr><td class="mono">now()</td><td>Unix time</td></tr><tr><td class="mono">clock()</td><td>monotonic, for timing</td></tr><tr><td class="mono">sleep(s)</td><td>pause</td></tr></tbody></table></div>
+<script type="text/plain" class="cb-src" data-label="time.bk">
+import time;
+let t = time.clock();
+time.sleep(0.05);
+print(time.clock() - t >= 0.05);
+</script>
+<script type="text/plain" class="cb-out" data-label="$ brisk time.bkc">
+true
+</script>
+    </div>
+    <div class="sec anchor-target" id="m-json">
+      <div class="sec-head"><span class="sec-num">06</span><h2 class="sec-title">json</h2></div>
+      <div class="prose"><p>Convert between JSON text and Brisk values. Bad input raises ValueError.</p></div>
+      <div class="table-scroll"><table class="ref-table"><tbody><tr><td class="mono">parse(s)</td><td>str to value</td></tr><tr><td class="mono">dump(x)</td><td>value to str</td></tr></tbody></table></div>
+<script type="text/plain" class="cb-src" data-label="json.bk">
+import json;
+let v = json.parse("[1, 2.5, true, null]");
+print(v);
+print(json.dump(v));
+</script>
+<script type="text/plain" class="cb-out" data-label="$ brisk json.bkc">
+[1, 2.5, true, nil]
+[1, 2.5, true, null]
+</script>
+    </div>
+    <div class="sec anchor-target" id="m-random">
+      <div class="sec-head"><span class="sec-num">07</span><h2 class="sec-title">random</h2></div>
+      <div class="prose"><p>Seedable generator; a seed gives the same stream on both VMs.</p></div>
+      <div class="table-scroll"><table class="ref-table"><tbody><tr><td class="mono">seed(n)</td><td>fix the stream</td></tr><tr><td class="mono">random()</td><td>float in [0, 1)</td></tr><tr><td class="mono">randint(a, b)</td><td>int, both ends included</td></tr><tr><td class="mono">choice(xs)</td><td>one element</td></tr><tr><td class="mono">shuffle(xs)</td><td>in place</td></tr></tbody></table></div>
+<script type="text/plain" class="cb-src" data-label="random.bk">
+import random;
+random.seed(42);
+let xs = [1, 2, 3, 4, 5];
+random.shuffle(xs);
+print(xs, random.randint(1, 6), random.choice(xs));
+</script>
+<script type="text/plain" class="cb-out" data-label="$ brisk random.bkc">
+[2, 3, 1, 5, 4] 5 1
+</script>
+    </div>
+    <div class="sec anchor-target" id="m-re">
+      <div class="sec-head"><span class="sec-num">08</span><h2 class="sec-title">re</h2></div>
+      <div class="prose"><p>Regular expressions. Stick to the syntax shared by ECMAScript and Python.</p></div>
+      <div class="table-scroll"><table class="ref-table"><tbody><tr><td class="mono">search(pat, s)</td><td>[match, groups...] or nil</td></tr><tr><td class="mono">findall(pat, s)</td><td>list of full matches</td></tr><tr><td class="mono">replace(pat, s, repl)</td><td>replace every match</td></tr><tr><td class="mono">split(pat, s)</td><td>list of pieces</td></tr></tbody></table></div>
+<script type="text/plain" class="cb-src" data-label="re.bk">
+import re;
+print(re.search("(\\d+)-(\\d+)", "pages 12-34"));
+print(re.findall("\\d+", "a1b22c333"));
+print(re.split(",\\s*", "a, b,c"));
+</script>
+<script type="text/plain" class="cb-out" data-label="$ brisk re.bkc">
+["12-34", "12", "34"]
+["1", "22", "333"]
+["a", "b", "c"]
+</script>
+    </div>
+    <div class="sec anchor-target" id="m-image">
+      <div class="sec-head"><span class="sec-num">09</span><h2 class="sec-title">image</h2></div>
+      <div class="prose"><p>Headless drawing canvas. Images are int handles; colors are 0xRRGGBB.</p></div>
+      <div class="table-scroll"><table class="ref-table"><tbody><tr><td class="mono">new(w, h)</td><td>create a black image</td></tr><tr><td class="mono">rgb(r, g, b)</td><td>build a color</td></tr><tr><td class="mono">clear(im, c)</td><td>fill</td></tr><tr><td class="mono">set(im, x, y, c)  get(im, x, y)</td><td>single pixels</td></tr><tr><td class="mono">line(im, x0, y0, x1, y1, c)</td><td>line</td></tr><tr><td class="mono">rect(im, x, y, w, h, c)</td><td>filled rectangle</td></tr><tr><td class="mono">circle(im, x, y, r, c)</td><td>filled circle</td></tr><tr><td class="mono">save(im, path)</td><td>PNG, or PPM by extension</td></tr></tbody></table></div>
+<script type="text/plain" class="cb-src" data-label="image.bk">
+import image;
+let im = image.new(64, 64);
+image.clear(im, 0x87ceeb);
+image.circle(im, 32, 32, 16, image.rgb(255, 221, 51));
+print(image.get(im, 32, 32));
+image.save(im, "/tmp/sun.png");
+</script>
+<script type="text/plain" class="cb-out" data-label="$ brisk image.bkc">
+16768307
+</script>
+    </div>
+    <div class="sec anchor-target" id="m-raylib">
+      <div class="sec-head"><span class="sec-num">10</span><h2 class="sec-title">raylib</h2></div>
+      <div class="prose"><p>Window, drawing and input. Bytecode VM only, built with make -B RAYLIB=1 (set RAYLIB_DIR if needed; requires libgl-dev).</p></div>
+      <div class="table-scroll"><table class="ref-table"><tbody><tr><td class="mono">open(w, h, title)  close()  should_close()</td><td>window</td></tr><tr><td class="mono">begin()  end()  fps(n)</td><td>frame</td></tr><tr><td class="mono">clear(c)  pixel(x, y, c)  line(x0, y0, x1, y1, c)</td><td>drawing</td></tr><tr><td class="mono">rect(x, y, w, h, c)  circle(x, y, r, c)</td><td>shapes</td></tr><tr><td class="mono">text(s, x, y, size, c)  image(im, x, y)</td><td>text and image blit</td></tr><tr><td class="mono">key_down(key)  mouse_down(button)  mouse()</td><td>input; mouse() gives [x, y]</td></tr><tr><td class="mono">KEY_LEFT KEY_RIGHT KEY_UP KEY_DOWN KEY_SPACE</td><td>key constants</td></tr></tbody></table></div>
+<script type="text/plain" class="cb-src" data-label="raylib.bk">
+import raylib as rl;
+rl.open(640, 360, "brisk");
+let x = 320; let y = 180;
+while not rl.should_close() {
+  if rl.key_down(rl.KEY_LEFT) { x -= 4; }
+  if rl.key_down(rl.KEY_RIGHT) { x += 4; }
+  if rl.key_down(rl.KEY_UP) { y -= 4; }
+  if rl.key_down(rl.KEY_DOWN) { y += 4; }
+  rl.begin();
+  rl.clear(0x181820);
+  rl.circle(x, y, 20, 0xffaa00);
+  rl.text("arrows to move", 10, 10, 20, 0xffffff);
+  rl.end();
+}
+rl.close();
+</script>
+    </div>
+  </div>
+
   <!-- ═══════════════ REFERENCE ═══════════════ -->
   <div class="panel" id="tab-reference">
     <div class="chip-index" data-chips></div>
@@ -1937,7 +2092,7 @@ import "./lib/stats.bk" as stats2;  # same resolved path -> same module object
         <thead><tr><th>Module</th><th>Contents</th><th>Status</th></tr></thead>
         <tbody>
           <tr><td class="mono">math</td><td>pi e sqrt sin cos tan log exp pow floor ceil — floor/ceil return ints</td><td><span class="mono" style="color:var(--green)">implemented</span></td></tr>
-          <tr><td class="mono">io os time json random re</td><td>file, process, time, JSON, RNG, regex</td><td><span class="mono" style="color:var(--muted)">planned</span></td></tr>
+          <tr><td class="mono">io os time json random re image raylib</td><td>see the Modules tab</td><td><span class="mono" style="color:var(--green)">implemented</span></td></tr>
         </tbody>
       </table></div>
     </div>
@@ -2015,7 +2170,7 @@ comprehension = "[" expr "for" IDENT "in" expr ["if" expr] "]"
         <li>No <span class="ic">str.format</span>; no <span class="ic">e.trace</span> field (use <span class="ic">e.message</span> and <span class="ic">e.line</span>).</li>
         <li>Mixed float / huge-int comparisons go through double conversion.</li>
         <li>Native kwarg errors name the native (<span class="ic">get() has no parameter 'zz'</span>).</li>
-        <li>stdlib currently ships <span class="ic">math</span>; the other modules are on the roadmap.</li>
+        <li>see the Modules tab for every stdlib module.</li>
         <li>Destructuring requires the value count to match the target count exactly.</li>
       </ul>
     </div>
@@ -2160,7 +2315,6 @@ const  = 0: i64  | 1: f64 | 2: str
         <li>Shape-based instance layout + inline caches (IC slots are emitted but still NOPs).</li>
         <li>Quickening; size-class allocator (objects are currently malloc'ed).</li>
         <li>Live module bindings for the <span class="ic">IMPORT</span> snapshot semantics.</li>
-        <li>stdlib growth: <span class="ic">io os time json random re</span>.</li>
         <li>Candidates for later: loop unrolling (~15% on tap, dispatch-bound), LICM for functions other than <span class="ic">&lt;main&gt;</span>, while-loop induction recognition.</li>
       </ul>
     </div>
@@ -3335,7 +3489,7 @@ function switchTab(id, btn, keepScroll) {
 }
 
 function tabBtn(id) {
-  const idx = ['overview', 'guide', 'reference', 'internals', 'demos'].indexOf(id);
+  const idx = ['overview', 'guide', 'reference', 'modules', 'internals', 'demos'].indexOf(id);
   return document.querySelectorAll('#main-nav button')[idx];
 }
 
@@ -3457,6 +3611,7 @@ const CMD_ITEMS = [
     { icon: '~', label: 'Overview',   sub: 'what Brisk is, quickstart',  action: () => switchTab('overview', tabBtn('overview')) },
     { icon: '»', label: 'Guide',      sub: 'the language, one step at a time', action: () => switchTab('guide', tabBtn('guide')) },
     { icon: '≡', label: 'Reference',  sub: 'every rule and table',       action: () => switchTab('reference', tabBtn('reference')) },
+    { icon: '◫', label: 'Modules',    sub: 'std and built-in modules',   action: () => switchTab('modules', tabBtn('modules')) },
     { icon: '⚙', label: 'Internals',  sub: 'bytecode, VM, GC, numbers',  action: () => switchTab('internals', tabBtn('internals')) },
     { icon: '▶', label: 'Demos',      sub: '8 runnable programs',        action: () => switchTab('demos', tabBtn('demos')) },
   ]},
@@ -3491,6 +3646,18 @@ const CMD_ITEMS = [
     { icon: '§', label: 'Built-ins',         sub: 'reference · full table', action: () => jumpTo('reference', 'r-builtins') },
     { icon: '§', label: 'Grammar',           sub: 'reference · EBNF', action: () => jumpTo('reference', 'r-grammar') },
     { icon: '§', label: 'Known limits',      sub: 'reference', action: () => jumpTo('reference', 'r-limits') },
+  ]},
+  { section: 'Modules', items: [
+    { icon: '◫', label: 'std', sub: 'module', action: () => jumpTo('modules', 'm-std') },
+    { icon: '◫', label: 'math', sub: 'module', action: () => jumpTo('modules', 'm-math') },
+    { icon: '◫', label: 'io', sub: 'module', action: () => jumpTo('modules', 'm-io') },
+    { icon: '◫', label: 'os', sub: 'module', action: () => jumpTo('modules', 'm-os') },
+    { icon: '◫', label: 'time', sub: 'module', action: () => jumpTo('modules', 'm-time') },
+    { icon: '◫', label: 'json', sub: 'module', action: () => jumpTo('modules', 'm-json') },
+    { icon: '◫', label: 'random', sub: 'module', action: () => jumpTo('modules', 'm-random') },
+    { icon: '◫', label: 're', sub: 'module', action: () => jumpTo('modules', 'm-re') },
+    { icon: '◫', label: 'image', sub: 'module', action: () => jumpTo('modules', 'm-image') },
+    { icon: '◫', label: 'raylib', sub: 'module', action: () => jumpTo('modules', 'm-raylib') },
   ]},
   { section: 'Internals', items: [
     { icon: '§', label: 'Pipeline',          sub: 'internals', action: () => jumpTo('internals', 'i-pipeline') },
@@ -3708,7 +3875,7 @@ buildChipIndexes();
   const h = location.hash.replace('#', '');
   if (!h) return;
   const [tab, sec] = h.split('/');
-  if (['overview','guide','reference','internals','demos'].includes(tab)) {
+  if (['overview','guide','reference','modules','internals','demos'].includes(tab)) {
     switchTab(tab, tabBtn(tab), true);
     if (sec) setTimeout(() => {
       const el = document.getElementById(sec);
