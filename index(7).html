@@ -1,0 +1,3721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Brisk — Language Documentation</title>
+  <meta name="description" content="Documentation and guide for Brisk: a dynamic, strongly typed language with Python-flavored semantics and C-style syntax, implemented twice — a Python reference VM and a C++17 bytecode VM.">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=Geist+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #060810;
+      --surface: rgba(255,255,255,0.03);
+      --border: rgba(255,255,255,0.08);
+      --text: #e8e6f0;
+      --body: #b8b6c6;
+      --muted: #7a788a;
+      --dim: #5c5a6e;
+      --accent: #a89cc8;
+      --accent-glow: rgba(168,156,200,0.15);
+      --green: #6fcf97;
+      --pink: #f97db5;
+      --red: #e57373;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Geist Mono', monospace;
+      font-weight: 300;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    #stars-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .shell {
+      position: relative;
+      z-index: 1;
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 72px 32px 120px;
+    }
+
+    /* ── Header ── */
+    header { margin-bottom: 48px; }
+
+    .brand-row {
+      display: flex;
+      align-items: baseline;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .name {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: clamp(2.6rem, 7vw, 3.8rem);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      color: #fff;
+      opacity: 0;
+      animation: fadeUp 0.9s ease forwards 0.2s;
+    }
+
+    .version {
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.14em;
+      opacity: 0;
+      animation: fadeUp 0.9s ease forwards 0.3s;
+    }
+
+    .meta {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      opacity: 0;
+      animation: fadeUp 0.9s ease forwards 0.4s;
+    }
+
+    .tag {
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 2px;
+    }
+
+    .tag.accent {
+      color: var(--accent);
+      border-color: rgba(168,156,200,0.3);
+      background: var(--accent-glow);
+    }
+
+    .typewriter-line {
+      margin-top: 18px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+      min-height: 1.4em;
+      opacity: 0;
+      animation: fadeUp 0.9s ease forwards 0.55s;
+    }
+
+    .typewriter-line .cursor {
+      display: inline-block;
+      width: 1px;
+      height: 0.9em;
+      background: var(--accent);
+      margin-left: 2px;
+      vertical-align: middle;
+      animation: blink 1s step-end infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+
+    /* ── Nav ── */
+    nav {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 40px;
+      flex-wrap: wrap;
+      opacity: 0;
+      animation: fadeUp 0.9s ease forwards 0.65s;
+    }
+
+    nav button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 10px 0;
+      margin-right: 24px;
+      cursor: pointer;
+      position: relative;
+      transition: color 0.2s;
+    }
+
+    nav button::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      width: 100%;
+      height: 1px;
+      background: var(--accent);
+      transform: scaleX(0);
+      transition: transform 0.2s ease;
+    }
+
+    nav button:hover { color: var(--text); }
+    nav button.active { color: var(--accent); }
+    nav button.active::after { transform: scaleX(1); }
+
+    .panel { display: none; }
+    .panel.active {
+      display: block;
+      opacity: 0;
+      animation: fadeUp 0.5s ease forwards;
+    }
+
+    /* ── Prose ── */
+    .prose p {
+      font-size: 0.85rem;
+      line-height: 1.95;
+      color: var(--body);
+      margin-bottom: 1.15em;
+    }
+
+    .prose p em { color: var(--text); font-style: italic; }
+    .prose strong { color: #fff; font-weight: 400; }
+
+    .divider { width: 100%; height: 1px; background: var(--border); margin: 32px 0; }
+
+    /* ── Feature cards ── */
+    .projects { display: flex; flex-direction: column; gap: 16px; }
+
+    .project-card {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 22px 24px;
+      border-radius: 4px;
+      transition: border-color 0.2s, background 0.2s;
+      cursor: default;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .project-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 4px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(255,255,255,0.015) 2px,
+        rgba(255,255,255,0.015) 4px
+      );
+    }
+
+    .project-card:hover {
+      border-color: rgba(168,156,200,0.3);
+      background: rgba(168,156,200,0.05);
+    }
+
+    .project-card:hover::after { opacity: 1; }
+
+    .project-card:hover .project-title {
+      animation: glitchText 0.4s steps(1) forwards;
+    }
+
+    @keyframes glitchText {
+      0%   { text-shadow: none; transform: translateX(0); }
+      20%  { text-shadow: -2px 0 rgba(255,80,120,0.7), 2px 0 rgba(80,200,255,0.7); transform: translateX(-1px); }
+      40%  { text-shadow: 2px 0 rgba(255,80,120,0.5), -2px 0 rgba(80,200,255,0.5); transform: translateX(1px); }
+      60%  { text-shadow: -1px 0 rgba(255,80,120,0.4), 1px 0 rgba(80,200,255,0.4); transform: translateX(0); }
+      80%  { text-shadow: 1px 0 rgba(255,80,120,0.2); transform: translateX(0); }
+      100% { text-shadow: none; transform: translateX(0); }
+    }
+
+    .project-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.15rem;
+      color: #fff;
+      margin-bottom: 6px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .project-desc {
+      font-size: 0.78rem;
+      line-height: 1.7;
+      color: var(--muted);
+      position: relative;
+      z-index: 1;
+    }
+
+    .project-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .project-tag {
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid rgba(168,156,200,0.2);
+      padding: 2px 8px;
+      border-radius: 2px;
+    }
+
+    /* ── Stats ── */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin: 28px 0 8px;
+    }
+
+    .stat {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 4px;
+      padding: 16px 18px;
+    }
+
+    .stat-val {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 1.5rem;
+      color: #fff;
+      line-height: 1.1;
+    }
+
+    .stat-val .unit { font-size: 0.9rem; color: var(--accent); }
+
+    .stat-lbl {
+      font-size: 0.6rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* ── Sections / headings ── */
+    .sec { margin-top: 48px; scroll-margin-top: 24px; }
+
+    .sec-head {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .sec-num {
+      font-size: 0.72rem;
+      color: var(--accent);
+      letter-spacing: 0.1em;
+      flex-shrink: 0;
+    }
+
+    h2.sec-title {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 1.35rem;
+      color: #fff;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+    }
+
+    h3.sub {
+      font-family: 'Syne', sans-serif;
+      font-weight: 600;
+      font-size: 1rem;
+      color: #fff;
+      margin: 28px 0 12px;
+    }
+
+    /* ── Chip index (section TOC) ── */
+    .chip-index {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 4px 0 8px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--surface);
+    }
+
+    .chip {
+      font-size: 0.66rem;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      background: none;
+      font-family: 'Geist Mono', monospace;
+      padding: 5px 11px;
+      border-radius: 2px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .chip:hover { color: var(--accent); border-color: rgba(168,156,200,0.35); }
+    .chip.active { color: var(--accent); border-color: rgba(168,156,200,0.35); background: var(--accent-glow); }
+    .chip .n { color: var(--dim); margin-right: 6px; }
+    .chip:hover .n, .chip.active .n { color: var(--accent); }
+
+    /* ── Inline code ── */
+    .ic {
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.85em;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 3px;
+      color: #d5d2e2;
+      white-space: nowrap;
+    }
+
+    /* ── Code blocks ── */
+    .codeblock {
+      border: 1px solid var(--border);
+      background: rgba(0,0,0,0.4);
+      border-radius: 4px;
+      overflow: hidden;
+      margin: 18px 0;
+    }
+
+    .cb-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.02);
+    }
+
+    .cb-label {
+      font-size: 0.64rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .cb-label .dot {
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      margin-right: 9px;
+      vertical-align: middle;
+      margin-top: -2px;
+    }
+
+    .cb-label.src .dot { background: var(--accent); box-shadow: 0 0 6px rgba(168,156,200,0.6); }
+    .cb-label.out .dot { background: var(--green); box-shadow: 0 0 6px rgba(111,207,151,0.5); }
+    .cb-label.out { color: #8fae9c; }
+    .cb-label.cmd { color: var(--green); }
+
+    .cb-copy {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 2px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 0.2s, border-color 0.2s;
+    }
+
+    .cb-copy:hover { color: var(--accent); border-color: rgba(168,156,200,0.4); }
+    .cb-copy.copied { color: var(--green); border-color: rgba(111,207,151,0.3); animation: zapPulse 0.35s ease forwards; }
+
+    @keyframes zapPulse {
+      0%   { box-shadow: 0 0 0 0 rgba(111,207,151,0.5); }
+      50%  { box-shadow: 0 0 0 6px rgba(111,207,151,0); transform: scale(1.06); }
+      100% { box-shadow: 0 0 0 0 rgba(111,207,151,0); transform: scale(1); }
+    }
+
+    .cb-pre {
+      margin: 0;
+      padding: 14px 18px;
+      overflow-x: auto;
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.8;
+      color: var(--body);
+    }
+
+    .cb-pre::-webkit-scrollbar { height: 4px; }
+    .cb-pre::-webkit-scrollbar-track { background: transparent; }
+    .cb-pre::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* syntax colors */
+    .k  { color: var(--accent); }              /* keywords      */
+    .b  { color: #c0b3e4; }                    /* builtins      */
+    .s  { color: var(--green); }               /* strings       */
+    .i  { color: var(--pink); }                /* interpolation */
+    .n  { color: var(--pink); }                /* numbers       */
+    .c  { color: var(--dim); font-style: italic; } /* comments  */
+    .p  { color: #66647a; }                    /* punctuation   */
+    .f  { color: #e8e6f0; }                    /* call names    */
+    .sh { color: var(--green); }               /* shell $ lines */
+    .shc { color: var(--dim); }                /* shell comments*/
+
+    .outblock .cb-pre { color: #9d9aac; }
+
+    /* ── Callouts ── */
+    .callout {
+      border: 1px solid rgba(168,156,200,0.25);
+      background: var(--accent-glow);
+      border-radius: 4px;
+      padding: 14px 18px;
+      margin: 18px 0;
+      font-size: 0.8rem;
+      line-height: 1.85;
+      color: var(--body);
+    }
+
+    .callout-title {
+      font-size: 0.62rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 7px;
+    }
+
+    .callout.warn { border-color: rgba(249,125,181,0.25); background: rgba(249,125,181,0.06); }
+    .callout.warn .callout-title { color: var(--pink); }
+    .callout.ok { border-color: rgba(111,207,151,0.25); background: rgba(111,207,151,0.06); }
+    .callout.ok .callout-title { color: var(--green); }
+
+    /* ── Prose lists ── */
+    .plist { list-style: none; margin: 0 0 1.15em; }
+    .plist li {
+      font-size: 0.82rem;
+      line-height: 1.85;
+      color: var(--body);
+      padding-left: 20px;
+      position: relative;
+      margin-bottom: 0.45em;
+    }
+
+    .plist li::before {
+      content: '›';
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+    }
+
+    /* ── Tables ── */
+    .table-scroll { overflow-x: auto; margin: 18px 0; }
+
+    .ref-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+
+    .ref-table th {
+      text-align: left;
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.6rem;
+      font-weight: 400;
+      text-transform: uppercase;
+      letter-spacing: 0.13em;
+      color: var(--muted);
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .ref-table td {
+      padding: 9px 14px;
+      border-bottom: 1px solid rgba(255,255,255,0.045);
+      color: var(--body);
+      vertical-align: top;
+      line-height: 1.7;
+    }
+
+    .ref-table td:first-child { white-space: nowrap; }
+    .ref-table .mono { font-family: 'Geist Mono', monospace; color: #d5d2e2; white-space: nowrap; }
+    .ref-table tr:last-child td { border-bottom: none; }
+
+    /* ── Pipeline diagram ── */
+    .pipeline {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin: 20px 0;
+    }
+
+    .pipe-node {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 4px;
+      padding: 12px 16px;
+      text-align: center;
+    }
+
+    .pipe-node .fn-name { font-size: 0.8rem; color: #fff; }
+    .pipe-node .fn-sub { font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-top: 4px; }
+    .pipe-node.accent { border-color: rgba(168,156,200,0.35); background: var(--accent-glow); }
+    .pipe-arrow { color: var(--dim); font-size: 0.9rem; }
+
+    /* ── Blog-style rows (demos list) ── */
+    .blog { display: flex; flex-direction: column; gap: 0; }
+
+    .blog-post {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--border);
+      text-decoration: none;
+      transition: transform 0.2s;
+      cursor: pointer;
+    }
+
+    .blog-post:first-child { border-top: 1px solid var(--border); }
+    .blog-post:hover { transform: translateX(4px); }
+
+    .blog-post-title { font-size: 0.88rem; color: var(--text); transition: color 0.2s; }
+    .blog-post:hover .blog-post-title { color: var(--accent); }
+
+    .blog-post-date { font-size: 0.68rem; color: var(--muted); letter-spacing: 0.06em; white-space: nowrap; flex-shrink: 0; }
+    .blog-empty { font-size: 0.82rem; color: var(--muted); padding: 12px 0; }
+
+    /* ── Drawer ── */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      background: rgba(6,8,16,0.7);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    .drawer-backdrop.open { opacity: 1; pointer-events: all; }
+
+    .drawer {
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 11;
+      background: #0c0f1a;
+      border-top: 1px solid var(--border);
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      transform: translateY(100%);
+      transition: transform 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+      overflow: hidden;
+    }
+
+    .drawer.open { transform: translateY(0); }
+
+    .drawer-handle {
+      width: 36px; height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 14px auto 0;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 32px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .drawer-meta { flex: 1; min-width: 0; }
+
+    .drawer-title {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.1rem, 3vw, 1.5rem);
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+
+    .drawer-date { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.08em; }
+
+    .drawer-close, .drawer-fullscreen {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 5px 12px;
+      border-radius: 2px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 0.2s, border-color 0.2s;
+    }
+
+    .drawer-close:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+
+    .drawer-fullscreen { display: flex; align-items: center; gap: 6px; }
+    .drawer-fullscreen:hover { color: var(--accent); border-color: rgba(168,156,200,0.4); }
+    .drawer-fullscreen svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    .drawer-actions { display: flex; gap: 8px; flex-shrink: 0; align-items: center; }
+
+    .drawer.fullscreen { top: 0; max-height: 100vh; border-radius: 0; }
+
+    .drawer-body {
+      overflow-y: auto;
+      padding: 28px 32px 40px;
+      flex: 1;
+      max-width: 860px;
+      width: 100%;
+      margin: 0 auto;
+      box-sizing: border-box;
+    }
+
+    .drawer-body::-webkit-scrollbar { width: 4px; }
+    .drawer-body::-webkit-scrollbar-track { background: transparent; }
+    .drawer-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .drawer-tabs { display: flex; gap: 8px; margin-bottom: 4px; }
+
+    .drawer-tab {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 5px 14px;
+      border-radius: 2px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .drawer-tab.active { color: var(--accent); border-color: rgba(168,156,200,0.35); background: var(--accent-glow); }
+
+    .drawer-view { display: none; }
+    .drawer-view.active { display: block; }
+
+    /* ── Command palette ── */
+    .cmd-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(6,8,16,0.75);
+      backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding-top: 16vh;
+    }
+
+    .cmd-backdrop.open { opacity: 1; pointer-events: all; }
+
+    .cmd-modal {
+      width: 100%;
+      max-width: 540px;
+      background: #0d1020;
+      border: 1px solid rgba(168,156,200,0.2);
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7);
+      transform: translateY(-8px) scale(0.98);
+      transition: transform 0.2s ease;
+    }
+
+    .cmd-backdrop.open .cmd-modal { transform: translateY(0) scale(1); }
+
+    .cmd-search-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cmd-search-row svg {
+      width: 15px;
+      height: 15px;
+      stroke: var(--muted);
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .cmd-input {
+      flex: 1;
+      background: none;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.88rem;
+      letter-spacing: 0.02em;
+    }
+
+    .cmd-input::placeholder { color: var(--muted); }
+
+    .cmd-hint {
+      font-size: 0.62rem;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .cmd-list { padding: 8px; max-height: 300px; overflow-y: auto; }
+    .cmd-list::-webkit-scrollbar { width: 3px; }
+    .cmd-list::-webkit-scrollbar-thumb { background: var(--border); }
+
+    .cmd-section-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 6px 10px 4px;
+      margin-top: 4px;
+    }
+
+    .cmd-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 10px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+
+    .cmd-item:hover, .cmd-item.selected { background: rgba(168,156,200,0.1); }
+
+    .cmd-item-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 0.72rem;
+      color: var(--accent);
+    }
+
+    .cmd-item-label { font-size: 0.82rem; color: var(--text); flex: 1; }
+    .cmd-item-sub { font-size: 0.68rem; color: var(--muted); }
+
+    .cmd-footer {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      padding: 8px 18px;
+      border-top: 1px solid var(--border);
+    }
+
+    .cmd-key-hint {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.62rem;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .cmd-key {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 1px 5px;
+      font-size: 0.6rem;
+    }
+
+    /* ── Konami ── */
+    .konami-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #060810;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+      flex-direction: column;
+    }
+
+    .konami-overlay.active { opacity: 1; pointer-events: all; }
+
+    .konami-terminal {
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--accent);
+      max-width: 560px;
+      width: 90%;
+      line-height: 1.8;
+    }
+
+    .konami-line {
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      white-space: pre;
+    }
+
+    .konami-line.show { opacity: 1; transform: translateY(0); }
+
+    .konami-line .dim { color: var(--muted); }
+    .konami-line .bright { color: #fff; }
+    .konami-line .green { color: var(--green); }
+    .konami-line .pink { color: var(--pink); }
+
+    .konami-close {
+      margin-top: 32px;
+      background: none;
+      border: 1px solid rgba(168,156,200,0.3);
+      color: var(--muted);
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 7px 18px;
+      border-radius: 2px;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.3s ease 1.5s, color 0.2s, border-color 0.2s;
+    }
+
+    .konami-overlay.active .konami-close { opacity: 1; }
+    .konami-close:hover { color: var(--accent); border-color: var(--accent); }
+
+    /* ── Palette hint ── */
+    .cmd-trigger-hint {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.62rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      opacity: 0.5;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      user-select: none;
+    }
+
+    .cmd-trigger-hint:hover { opacity: 1; }
+    .cmd-trigger-hint .kbds { display: flex; gap: 3px; }
+    .cmd-trigger-hint kbd {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: 1px 5px;
+      font-family: 'Geist Mono', monospace;
+      font-size: 0.6rem;
+      color: var(--muted);
+    }
+
+    .foot-note {
+      margin-top: 64px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      font-size: 0.66rem;
+      letter-spacing: 0.08em;
+      color: var(--dim);
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 720px) {
+      .shell { padding: 48px 20px 100px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .drawer-header { padding: 16px 20px 14px; }
+      .drawer-body { padding: 20px 20px 32px; }
+      .cmd-trigger-hint { display: none; }
+      .blog-post { flex-direction: column; gap: 4px; }
+      .sec-head { flex-direction: column; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+<canvas id="stars-canvas"></canvas>
+
+<!-- Drawer backdrop -->
+<div class="drawer-backdrop" id="drawer-backdrop" onclick="closeDrawer()"></div>
+
+<!-- Demo drawer -->
+<div class="drawer" id="post-drawer">
+  <div class="drawer-handle" onclick="closeDrawer()"></div>
+  <div class="drawer-header">
+    <div class="drawer-meta">
+      <div class="drawer-title" id="drawer-title"></div>
+      <div class="drawer-date" id="drawer-date"></div>
+    </div>
+    <div class="drawer-actions">
+      <button class="drawer-fullscreen" id="drawer-fs-btn" onclick="toggleFullscreen()">
+        <svg id="fs-icon-expand" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        <svg id="fs-icon-shrink" viewBox="0 0 24 24" style="display:none"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="10" y1="14" x2="3" y2="21"/><line x1="21" y1="3" x2="14" y2="10"/></svg>
+        <span id="fs-label">Fullscreen</span>
+      </button>
+      <button class="drawer-close" onclick="closeDrawer()">Close</button>
+    </div>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-tabs">
+      <button class="drawer-tab active" id="dtab-code" onclick="switchDrawerView('code')">Source</button>
+      <button class="drawer-tab" id="dtab-out" onclick="switchDrawerView('out')">Output</button>
+    </div>
+    <div class="drawer-view active" id="dview-code"></div>
+    <div class="drawer-view" id="dview-out"></div>
+  </div>
+</div>
+
+<!-- Command Palette -->
+<div class="cmd-backdrop" id="cmd-backdrop" onclick="closePalette(event)">
+  <div class="cmd-modal" id="cmd-modal">
+    <div class="cmd-search-row">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input class="cmd-input" id="cmd-input" placeholder="Search the docs..." autocomplete="off" spellcheck="false" />
+      <span class="cmd-hint">esc</span>
+    </div>
+    <div class="cmd-list" id="cmd-list"></div>
+    <div class="cmd-footer">
+      <div class="cmd-key-hint"><span class="cmd-key">↑↓</span> navigate</div>
+      <div class="cmd-key-hint"><span class="cmd-key">↵</span> select</div>
+      <div class="cmd-key-hint"><span class="cmd-key">esc</span> close</div>
+    </div>
+  </div>
+</div>
+
+<!-- Konami Easter Egg -->
+<div class="konami-overlay" id="konami-overlay">
+  <div class="konami-terminal" id="konami-terminal"></div>
+  <button class="konami-close" onclick="closeKonami()">[ exit ]</button>
+</div>
+
+<!-- Palette hint -->
+<div class="cmd-trigger-hint" onclick="openPalette()">
+  <div class="kbds"><kbd>⌘</kbd><kbd>K</kbd></div>
+  <span>search docs</span>
+</div>
+
+<div class="shell">
+  <header>
+    <div class="brand-row">
+      <h1 class="name">Brisk</h1>
+      <span class="version">v1.0 · bkc v2</span>
+    </div>
+    <div class="meta">
+      <span class="tag accent">.bk</span>
+      <span class="tag">dynamic</span>
+      <span class="tag">strongly typed</span>
+      <span class="tag">two VMs</span>
+      <span class="tag">C++17</span>
+    </div>
+    <div class="typewriter-line">
+      <span id="tw-text"></span><span class="cursor"></span>
+    </div>
+  </header>
+
+  <nav id="main-nav">
+    <button onclick="switchTab('overview', this)">Overview</button>
+    <button class="active" onclick="switchTab('guide', this)">Guide</button>
+    <button onclick="switchTab('reference', this)">Reference</button>
+    <button onclick="switchTab('internals', this)">Internals</button>
+    <button onclick="switchTab('demos', this)">Demos</button>
+  </nav>
+
+  <!-- ═══════════════ OVERVIEW ═══════════════ -->
+  <div class="panel" id="tab-overview">
+    <div class="prose">
+      <p>Brisk is a small, complete programming language: <em>dynamic and strongly typed</em>, with
+      Python-flavored semantics wearing C-style syntax — <span class="ic">;</span> and <span class="ic">{}</span>,
+      <span class="ic">elif</span>, <span class="ic">? :</span>. First-class functions with real closures, classes
+      with operator overloading, <span class="ic">"{expr}"</span> string interpolation, comprehensions, modules
+      with import cycles, and integers that simply never overflow.</p>
+      <p>Everything in it is implemented <strong>twice</strong>: a straightforward Python reference VM
+      (<span class="ic">pyvm.py</span>) that runs <span class="ic">.bk</span> source directly, and a register-based
+      bytecode VM (<span class="ic">brisk</span>, C++17) fed by a single-pass compiler. The differential test suite
+      compiles every program, runs it on both machines, and fails if their output ever differs.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-val">2<span class="unit"> VMs</span></div><div class="stat-lbl">one output</div></div>
+      <div class="stat"><div class="stat-val">105<span class="unit">+</span></div><div class="stat-lbl">diff-checked tests</div></div>
+      <div class="stat"><div class="stat-val">8</div><div class="stat-lbl">runnable demos</div></div>
+      <div class="stat"><div class="stat-val">~105<span class="unit">×</span></div><div class="stat-lbl">fib(32) vs pyvm</div></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sec">
+      <div class="sec-head"><span class="sec-num">§</span><h2 class="sec-title">Quickstart</h2></div>
+      <div class="prose"><p>No install, no dependencies: the compiler is one Python file, the native VM is one
+      binary. A program is any <span class="ic">.bk</span> file.</p></div>
+      <div id="qs-code"></div>
+      <div id="qs-build"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><span class="sec-num">§</span><h2 class="sec-title">What it has</h2></div>
+      <div class="projects">
+        <div class="project-card">
+          <div class="project-title">Two VMs, one output</div>
+          <div class="project-desc">pyvm.py runs the source; compiler.py compiles it to .bkc bytecode for the C++ VM. run_diff.sh cross-checks every test and demo on both — output must be byte-identical.</div>
+          <div class="project-tags"><span class="project-tag">C++17</span><span class="project-tag">differential testing</span></div>
+        </div>
+        <div class="project-card">
+          <div class="project-title">Integers never overflow</div>
+          <div class="project-desc">Values that fit 48 bits run on an inline fast path; anything bigger spills into an arbitrary-precision heap type. 100! is exact, and 2**64 hashes to the same dict key as its literal.</div>
+          <div class="project-tags"><span class="project-tag">BigInt</span><span class="project-tag">NaN-boxing</span></div>
+        </div>
+        <div class="project-card">
+          <div class="project-title">Closures that capture by reference</div>
+          <div class="project-desc">Lua-style upvalues live on the frame and are closed on exit. Two counters from the same factory each hold their own captured variable.</div>
+          <div class="project-tags"><span class="project-tag">upvalues</span><span class="project-tag">first-class fns</span></div>
+        </div>
+        <div class="project-card">
+          <div class="project-title">Classes + operator overloading</div>
+          <div class="project-desc">Define add, eq, lt, str, len, get, set, iter and your instances just work with +, ==, len(), indexing and for-in. Single inheritance with super, static methods, named args on constructors.</div>
+          <div class="project-tags"><span class="project-tag">OOP</span><span class="project-tag">dynamic dispatch</span></div>
+        </div>
+        <div class="project-card">
+          <div class="project-title">"{expr}" interpolation</div>
+          <div class="project-desc">Any expression at any depth inside any string literal — including calls, indexes and nested braces. There is no .format() method; there is nothing to remember.</div>
+          <div class="project-tags"><span class="project-tag">strings</span><span class="project-tag">utf-8</span></div>
+        </div>
+        <div class="project-card">
+          <div class="project-title">Named arguments everywhere</div>
+          <div class="project-desc">Plain functions, lambdas, methods, constructors and builtins all take named args in any order — and the error messages name exactly what you got wrong.</div>
+          <div class="project-tags"><span class="project-tag">ergonomics</span><span class="project-tag">precise errors</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-head"><span class="sec-num">§</span><h2 class="sec-title">State of the language</h2></div>
+      <div class="prose">
+        <p>Milestones 1–7 are done and diff-tested: the full expression language, collections, iteration,
+        classes, modules with cycles and BigInt constants, plus a mark-sweep GC with a gray worklist that has
+        been validated under stress and sanitizers. The standard library currently ships <span class="ic">math</span>;
+        <span class="ic">io os time json random re</span> are next on the roadmap, followed by shape-based
+        instance layout and inline caches in the native VM.</p>
+      </div>
+      <div class="callout ok">
+        <div class="callout-title">In this build</div>
+        Everything documented on this site is implemented and verified — every example in the Guide and every
+        demo in the Demos tab was executed on both VMs, and both outputs matched.
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ GUIDE (step-by-step beginners course) ═══════════════ -->
+  <div class="panel active" id="tab-guide">
+    <div class="chip-index" data-chips></div>
+
+    <div class="prose" style="margin-top:20px">
+      <p>New to Brisk? Work through the steps in order — each one adds a single idea on top of the
+      last, and every program is complete: save it in a <span class="ic">.bk</span> file, run it, and
+      you will get exactly the output shown.</p>
+    </div>
+
+    <div class="sec anchor-target" id="g-hello">
+      <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">Hello, World!</h2></div>
+      <div class="prose"><p>Every Brisk program is a plain text file ending in <span class="ic">.bk</span>. This one is complete — one line, no boilerplate, nothing to set up:</p></div>
+<script type="text/plain" class="cb-src" data-label="hello.bk">
+print("Hello, World!");
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py hello.bk">
+Hello, World!
+</script>
+<script type="text/plain" class="cb-sh" data-label="terminal">
+$ python3 pyvm.py hello.bk        # run the source directly (reference VM)
+Hello, World!
+
+$ python3 compiler.py hello.bk    # or compile once, then run on the native VM
+$ ./brisk hello.bkc
+Hello, World!
+</script>
+      <div class="prose"><p>That is the whole ritual. There is no <span class="ic">main</span> function to define and nothing to import first — statements run from the top of the file, one per line, each ending with <span class="ic">;</span>.</p></div>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-variables">
+      <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">Variables</h2></div>
+      <div class="prose"><p>Programs need to remember things. <span class="ic">let</span> creates a value you can replace later; <span class="ic">const</span> creates one that is fixed forever. Inside a string, <span class="ic">{…}</span> drops in any value or expression — this is called interpolation, and you will use it constantly.</p></div>
+<script type="text/plain" class="cb-src" data-label="variables.bk">
+let name = "Ada";        # let = a value you can change later
+const BORN = 1815;       # const = fixed forever
+
+name = "Grace";          # reassigning a let is fine
+print("Hello,", name);   # print takes several values, space-separated
+print("Born in {BORN}, age in 2030: {2030 - BORN}");
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py variables.bk">
+Hello, Grace
+Born in 1815, age in 2030: 215
+</script>
+      <div class="prose"><p>A good habit: <span class="ic">let</span> for things that change, <span class="ic">const</span> for things that don't. If you reassign a <span class="ic">const</span>, Brisk stops you with an error instead of letting the bug through.</p></div>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-numbers">
+      <div class="sec-head"><span class="sec-num">03</span><h2 class="sec-title">Numbers &amp; math</h2></div>
+      <div class="prose"><p>Brisk does math the way you expect, with three rules worth knowing up front: <span class="ic">/</span> always produces a float (<span class="ic">7 / 2</span> is 3.5, never 3), <span class="ic">//</span> chops the remainder off, and <span class="ic">**</span> raises to a power.</p></div>
+<script type="text/plain" class="cb-src" data-label="math.bk">
+print(2 + 3 * 4);        # * binds tighter than +: 14
+print((2 + 3) * 4);      # parentheses override precedence: 20
+
+print(7 / 2);            # / always gives a float
+print(7 // 2);           # // floor division
+print(7 % 3);            # % remainder
+print(2 ** 10);          # ** power
+
+let n = 10;
+n += 5;                  # shorthand for n = n + 5
+print(n);
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py math.bk">
+14
+20
+3.5
+3
+1
+1024
+15
+</script>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-strings">
+      <div class="sec-head"><span class="sec-num">04</span><h2 class="sec-title">Strings</h2></div>
+      <div class="prose"><p>Strings are text in quotes. They are <em>immutable</em>: every "changing" method returns a new string and leaves yours untouched. You already met interpolation — here are the everyday string moves.</p></div>
+<script type="text/plain" class="cb-src" data-label="strings.bk">
+let s = "Brisk";
+print(len(s));           # 5 characters
+print(s.upper());        # a new string: BRISK (the original is untouched)
+print(s + " v1.0");      # + concatenates
+print("ha".repeat(3));   # repeat builds a longer string
+print("a,b,c".split(","));       # splits into a list
+print([1, 2, 3].join("-"));      # joins a list into a string
+print("the word {s} has {len(s)} letters");
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py strings.bk">
+5
+BRISK
+Brisk v1.0
+hahaha
+["a", "b", "c"]
+1-2-3
+the word Brisk has 5 letters
+</script>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-decisions">
+      <div class="sec-head"><span class="sec-num">05</span><h2 class="sec-title">Making decisions</h2></div>
+      <div class="prose"><p><span class="ic">if</span> runs a block only when a condition is true. Chain alternatives with <span class="ic">elif</span> and end with <span class="ic">else</span>. Braces are always required — even for a single statement.</p></div>
+<script type="text/plain" class="cb-src" data-label="decisions.bk">
+let temp = 31;
+
+if temp > 30 {
+    print("hot");
+} elif temp > 15 {
+    print("warm");
+} else {
+    print("cold");
+}
+
+let answer = 4;
+if answer == 4 { print("four"); }      # == compares, = assigns
+if answer != 5 { print("not five"); }
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py decisions.bk">
+hot
+four
+not five
+</script>
+      <div class="prose"><p>Note <span class="ic">==</span> versus <span class="ic">=</span>: two equals signs compare values, one assigns. Mixing them up is the classic beginner bug, and Brisk refuses to compile an assignment inside a condition.</p></div>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-logic">
+      <div class="sec-head"><span class="sec-num">06</span><h2 class="sec-title">Logic &amp; truthiness</h2></div>
+      <div class="prose"><p>Combine conditions with <span class="ic">and</span>, <span class="ic">or</span> and <span class="ic">not</span>. They short-circuit and return the value that decided the answer, which doubles as a default-value trick: <span class="ic">nil or 8080</span> gives 8080. The ternary <span class="ic">cond ? a : b</span> picks between two values in one line.</p></div>
+<script type="text/plain" class="cb-src" data-label="logic.bk">
+let age = 20;
+let has_ticket = true;
+
+if age >= 18 and has_ticket { print("enjoy the show"); }
+if age < 13 or not has_ticket { print("discount"); }    # not flips a bool
+
+print(not has_ticket);
+print(nil or 8080);        # or returns the value that decided the answer
+print(1 and 2);            # and returns the last value it looked at
+
+# ternary: cond ? this : that
+let day = "sunday";
+print(day == "sunday" ? "rest" : "work");
+
+# empty is false: "", [], {} and 0, nil, false all act like false
+let items = [];
+if items { print("has items"); } else { print("nothing in the list"); }
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py logic.bk">
+enjoy the show
+false
+8080
+2
+rest
+nothing in the list
+</script>
+      <div class="prose"><p>One more idea to absorb early: <em>truthiness</em>. <span class="ic">false nil 0 0.0 "" [] {}</span> all act like false in a condition; everything else acts like true. That is why <span class="ic">if items</span> reads naturally — it means "if the list is not empty".</p></div>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-loops">
+      <div class="sec-head"><span class="sec-num">07</span><h2 class="sec-title">Loops</h2></div>
+      <div class="prose"><p>Two loops cover everything. <span class="ic">for x in something</span> runs once per item — lists, strings, dicts all iterate. <span class="ic">range(a, b)</span> produces the integers from a up to <em>but not including</em> b.</p></div>
+<script type="text/plain" class="cb-src" data-label="loops_a.bk">
+for i in range(1, 6) {      # range(1, 6) counts 1, 2, 3, 4, 5
+    print("count {i}");
+}
+
+for ch in "hi" {            # a string gives you one character per round
+    print(ch);
+}
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py loops_a.bk">
+count 1
+count 2
+count 3
+count 4
+count 5
+h
+i
+</script>
+      <div class="prose"><p>The other loop is <span class="ic">while</span>, which keeps going as long as its condition holds. Inside either loop, <span class="ic">break</span> exits now and <span class="ic">continue</span> skips ahead to the next round:</p></div>
+<script type="text/plain" class="cb-src" data-label="loops_b.bk">
+let n = 3;
+while n > 0 {
+    print(n);
+    n -= 1;
+}
+
+for i in range(1, 8) {
+    if i == 4 { break; }         # stop the loop entirely
+    if i % 2 == 0 { continue; }  # skip the rest of this round
+    print(i);
+}
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py loops_b.bk">
+3
+2
+1
+1
+3
+</script>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-lists">
+      <div class="sec-head"><span class="sec-num">08</span><h2 class="sec-title">Lists</h2></div>
+      <div class="prose"><p>A list is an ordered sequence in square brackets. Index from the front starting at 0, from the back with negative numbers, and carve out a piece with a slice <span class="ic">start:stop</span> — stop is excluded.</p></div>
+<script type="text/plain" class="cb-src" data-label="lists.bk">
+let xs = [30, 10, 20];
+print(xs[0]);            # first item: 30
+print(xs[-1]);           # negative index counts from the end: 20
+
+xs.push(40);             # add to the end
+print(len(xs));
+print(xs);
+
+print(xs[1:3]);          # slice: index 1 up to (not including) 3
+
+xs.sort();               # sorts in place
+print(xs);
+print(sum(xs));
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py lists.bk">
+30
+20
+4
+[30, 10, 20, 40]
+[10, 20]
+[10, 20, 30, 40]
+100
+</script>
+      <div class="prose"><p>Lists carry many more tools — <span class="ic">pop insert remove reverse index count extend copy map filter</span> — all listed in the Reference tab.</p></div>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-dicts">
+      <div class="sec-head"><span class="sec-num">09</span><h2 class="sec-title">Dictionaries</h2></div>
+      <div class="prose"><p>A dict maps keys to values. Read and write with <span class="ic">["key"]</span>; the safe lookup <span class="ic">get(key, default)</span> returns your default instead of blowing up on a missing key. A two-name <span class="ic">for</span> loop unpacks each key/value pair.</p></div>
+<script type="text/plain" class="cb-src" data-label="dicts.bk">
+let ages = {"ada": 36, "grace": 45};
+
+print(ages["ada"]);            # look up by key
+ages["bob"] = 7;               # add a new key
+print(ages);
+
+print(ages.get("zoe", 0));     # safe lookup: second value is the default
+print("ada" in ages);          # checks keys
+
+for name, age in ages {        # two names: key and value
+    print("{name} is {age}");
+}
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py dicts.bk">
+36
+{"ada": 36, "grace": 45, "bob": 7}
+0
+true
+ada is 36
+grace is 45
+bob is 7
+</script>
+      <div class="prose"><p>When the key is a plain word, <span class="ic">ages.ada</span> is shorthand for <span class="ic">ages["ada"]</span> — it works for reading <em>and</em> for writing.</p></div>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-comprehensions">
+      <div class="sec-head"><span class="sec-num">10</span><h2 class="sec-title">Comprehensions</h2></div>
+      <div class="prose"><p>Build a whole list — or dict — from a loop in one line: expression, then <span class="ic">for item in source</span>, plus an optional <span class="ic">if</span> to filter. Once this clicks you will reach for it every day.</p></div>
+<script type="text/plain" class="cb-src" data-label="comprehensions.bk">
+let squares = [x * x for x in range(1, 6)];
+print(squares);                    # [1, 4, 9, 16, 25]
+
+let evens = [x for x in range(10) if x % 2 == 0];
+print(evens);                      # [0, 2, 4, 6, 8]
+
+let lengths = {s: len(s) for s in ["ada", "grace"]};
+print(lengths);                    # {"ada": 3, "grace": 5}
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py comprehensions.bk">
+[1, 4, 9, 16, 25]
+[0, 2, 4, 6, 8]
+{"ada": 3, "grace": 5}
+</script>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-functions">
+      <div class="sec-head"><span class="sec-num">11</span><h2 class="sec-title">Functions</h2></div>
+      <div class="prose"><p><span class="ic">fn</span> defines a function; <span class="ic">return</span> hands back a result. Parameters can carry defaults, callers can pass arguments by name in any order, and <span class="ic">*rest</span> gathers extra arguments into a list. A function that hits the end without returning gives back <span class="ic">nil</span>.</p></div>
+<script type="text/plain" class="cb-src" data-label="functions.bk">
+fn greet(name) {
+    return "Hello, {name}!";
+}
+print(greet("Ada"));
+
+fn power(base, exp = 2) {          # exp defaults to 2
+    return base ** exp;
+}
+print(power(5));
+print(power(2, 10));
+print(power(exp = 3, base = 2));   # named arguments, any order
+
+fn spread(*nums) {                 # * collects extra arguments into a list
+    return max(nums) - min(nums);
+}
+print(spread(3, 1, 4, 1, 5));
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py functions.bk">
+Hello, Ada!
+25
+1024
+8
+4
+</script>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-fnvalues">
+      <div class="sec-head"><span class="sec-num">12</span><h2 class="sec-title">Functions as values</h2></div>
+      <div class="prose"><p>Functions are ordinary values: store them in variables, pass them to other functions, return them. The <span class="ic">|x| expr</span> lambda is a one-expression function — ideal as a sort key or callback. A <em>closure</em> remembers the variables around it, and each call to the factory gets its own private copy.</p></div>
+<script type="text/plain" class="cb-src" data-label="fnvalues.bk">
+let double = |x| x * 2;            # a lambda: one expression, returns it
+print(double(21));
+
+let xs = [3, 1, 2];
+xs.sort(key = |v| -v);             # pass a function as an argument
+print(xs);
+
+fn make_counter() {                # a closure remembers its own `n`
+    let n = 0;
+    return fn() { n += 1; return n; };
+}
+let tick = make_counter();
+print(tick(), tick(), tick());
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py fnvalues.bk">
+42
+[3, 2, 1]
+1 2 3
+</script>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-classes">
+      <div class="sec-head"><span class="sec-num">13</span><h2 class="sec-title">Classes &amp; objects</h2></div>
+      <div class="prose"><p>A class bundles data with the functions that operate on it. <span class="ic">init</span> runs when you build one, <span class="ic">self</span> is the current object (never written in the parameter list), and fields come into existence on first assignment. Subclass with <span class="ic">extends</span> and override what you need — each object uses its own method at call time.</p></div>
+<script type="text/plain" class="cb-src" data-label="classes.bk">
+class Animal {
+    fn init(name) {                # init runs when you build one
+        self.name = name;
+    }
+    fn speak() {
+        return "...";
+    }
+    fn intro() {
+        return "{self.name} says {self.speak()}";
+    }
+}
+
+class Dog extends Animal {         # Dog inherits everything from Animal
+    fn speak() {                   # ...and overrides speak
+        return "woof";
+    }
+}
+
+let pets = [Dog("Rex"), Animal("Blob")];
+for p in pets {
+    print(p.intro());              # each object uses its own speak()
+}
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py classes.bk">
+Rex says woof
+Blob says ...
+</script>
+
+      <div class="callout">
+        <div class="callout-title">make your objects feel built-in</div>
+        Define <span class="ic">add(o)</span> and <span class="ic">+</span> works; <span class="ic">eq(o)</span>
+        enables <span class="ic">==</span>; <span class="ic">str()</span> controls printing and interpolation;
+        <span class="ic">len()</span>, <span class="ic">get(i)</span>/<span class="ic">set(i, v)</span> and
+        <span class="ic">iter()</span> wire up <span class="ic">len(x)</span>, indexing and
+        <span class="ic">for-in</span>. Full table in the Reference tab.
+      </div>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-errors">
+      <div class="sec-head"><span class="sec-num">14</span><h2 class="sec-title">Errors</h2></div>
+      <div class="prose"><p>When something goes wrong, Brisk raises an error that carries a message. <span class="ic">try</span> runs the risky code, <span class="ic">catch e</span> receives the error if one happened, and <span class="ic">finally</span> always runs. Raise your own with <span class="ic">throw</span> — any message a caller might need to act on.</p></div>
+<script type="text/plain" class="cb-src" data-label="errors.bk">
+try {
+    let n = 10 / 0;
+} catch e {
+    print("caught: {e.message}");
+} finally {
+    print("finally always runs");
+}
+
+fn parse_age(text) {
+    let age = int(text);
+    if age < 0 { throw Error("age cannot be negative"); }
+    return age;
+}
+
+for t in ["30", "-5"] {
+    try {
+        print("age is {parse_age(t)}");
+    } catch e {
+        print("bad input: {e.message}");
+    }
+}
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py errors.bk">
+caught: division by zero
+finally always runs
+age is 30
+bad input: age cannot be negative
+</script>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-modules">
+      <div class="sec-head"><span class="sec-num">15</span><h2 class="sec-title">Modules</h2></div>
+      <div class="prose"><p>Split code across files: every <span class="ic">.bk</span> file is a module, and its top-level <span class="ic">let const fn class</span> names are exported automatically. Import a file by path, a standard-library module by name. The little library this program imports:</p></div>
+<script type="text/plain" class="cb-src" data-label="geom.bk">
+const TAU = 6.283185307179586;
+fn circle_area(r) { return 3.141592653589793 * r * r; }
+if __main__ { print("geom self-test:", circle_area(1.0)); }
+</script>
+<script type="text/plain" class="cb-src" data-label="modules.bk">
+import "./lib/geom.bk" as geom;    # a file you wrote: its top-level names are yours to use
+import math;                       # a standard library module
+
+print(geom.circle_area(2.0));
+print(math.sqrt(144.0));
+
+if __main__ {                      # true only when THIS file was run directly
+    print("running as the main script");
+}
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py modules.bk">
+12.566370614359172
+12.0
+running as the main script
+</script>
+      <div class="prose"><p><span class="ic">__main__</span> is true only in the file you actually ran — so a module can carry a self-test that stays silent when imported. Names can also be pulled straight out of a stdlib module: <span class="ic">from math import sqrt</span>.</p></div>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-bigint">
+      <div class="sec-head"><span class="sec-num">16</span><h2 class="sec-title">Big numbers</h2></div>
+      <div class="prose"><p>One last thing that makes Brisk pleasant: integers <em>never overflow</em>. <span class="ic">2 ** 100</span> is exact, factorials print every digit, and there is no ceiling to design around.</p></div>
+<script type="text/plain" class="cb-src" data-label="bigint.bk">
+print(2 ** 100);                   # integers never overflow
+
+let f = 1;
+for i in range(1, 101) {
+    f *= i;
+}
+print(f);                          # 100!, every digit exact
+print(len(str(f)));                # how long is that?
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py bigint.bk">
+1267650600228229401496703205376
+93326215443944152681699238856266700490715968264381621468592963895217599993229915608941463976156518286253697920827223758251185210916864000000000000000000000000
+158
+</script>
+
+    </div>
+
+    <div class="sec anchor-target" id="g-next">
+      <div class="sec-head"><span class="sec-num">→</span><h2 class="sec-title">Where to go next</h2></div>
+      <div class="prose"><p>You have now met the whole core language: values, decisions, loops, collections, functions, objects, errors and modules. The <strong>Reference</strong> tab holds every rule on one page — types, operators, methods, built-ins — and the <strong>Demos</strong> tab shows eight larger runnable programs.</p></div>
+      <div class="prose"><p>The best next step is a small project of your own. Save any snippet from this guide as <span class="ic">my_program.bk</span>, run it, change a line, run it again. Break it on purpose and read the error. That loop is how the language becomes yours.</p></div>
+
+    </div>
+  </div>
+  <!-- ═══════════════ REFERENCE ═══════════════ -->
+  <div class="panel" id="tab-reference">
+    <div class="chip-index" data-chips></div>
+
+    <div class="prose" style="margin-top:20px">
+      <p>The complete language in one page: every rule, table and operator, as actually implemented.
+      The abridged grammar lives at the bottom; implementation limits are listed at the very end.</p>
+    </div>
+
+    <!-- 01 Lexical -->
+    <div class="sec anchor-target" id="r-lexical">
+      <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">Lexical rules</h2></div>
+      <ul class="plist">
+        <li>Comments: <span class="ic"># line</span> and <span class="ic">/* block */</span>.</li>
+        <li>Identifiers: <span class="ic">[A-Za-z_][A-Za-z0-9_]*</span>.</li>
+        <li>Statements end with <span class="ic">;</span>. Blocks use <span class="ic">{}</span> — always required, even for one statement.</li>
+        <li>Keywords: <span class="ic">let const fn class if elif else for in while break continue return try catch throw import from as and or not true false nil self super __main__</span> (plus <span class="ic">static</span> on class members).</li>
+        <li><span class="ic">__main__</span> is true in the entry file and false inside imported modules.</li>
+        <li>String literals may use <span class="ic">"</span> or <span class="ic">'</span>; <span class="ic">\{</span> escapes a literal brace; UTF-8 throughout.</li>
+      </ul>
+    </div>
+
+    <!-- 02 Values -->
+    <div class="sec anchor-target" id="r-values">
+      <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">Values &amp; types</h2></div>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Type</th><th>Literal</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">int</td><td class="mono">42 · 1_000 · 0xff · 0b101</td><td>arbitrary precision, never overflows</td></tr>
+          <tr><td class="mono">float</td><td class="mono">3.14 · 1e-3</td><td>64-bit IEEE-754</td></tr>
+          <tr><td class="mono">str</td><td class="mono">"hi" · 'hi'</td><td>immutable, UTF-8, code-point indexed</td></tr>
+          <tr><td class="mono">bool</td><td class="mono">true · false</td><td></td></tr>
+          <tr><td class="mono">nil</td><td class="mono">nil</td><td>absence of a value</td></tr>
+          <tr><td class="mono">list</td><td class="mono">[1, 2]</td><td>mutable, ordered</td></tr>
+          <tr><td class="mono">dict</td><td class="mono">{"a": 1}</td><td>mutable, insertion-ordered; keys: int/str/bool</td></tr>
+          <tr><td class="mono">fn</td><td class="mono">fn(x) { ... } · |x| x * 2</td><td>first-class, closures</td></tr>
+          <tr><td class="mono">class</td><td class="mono">class A { }</td><td>classes are values too</td></tr>
+        </tbody>
+      </table></div>
+      <div class="prose">
+        <p>Strong typing: <span class="ic">1 + "a"</span> raises <span class="ic">TypeError</span>.
+        <span class="ic">int + float</span> promotes to <span class="ic">float</span>. Any expression works inside
+        <span class="ic">"{...}"</span> in a string; escape a literal brace with <span class="ic">\{</span>.
+        Falsy values: <span class="ic">false nil 0 0.0 "" [] {}</span> — everything else is truthy.</p>
+      </div>
+    </div>
+
+    <!-- 03 Variables -->
+    <div class="sec anchor-target" id="r-variables">
+      <div class="sec-head"><span class="sec-num">03</span><h2 class="sec-title">Variables &amp; scope</h2></div>
+      <script type="text/plain" class="cb-src" data-label="bindings.bk">
+let x = 5;        # mutable binding
+const PI = 3.14;  # immutable binding
+let a, b = 1, 2;  # multi-assign (value count must match target count)
+a, b = b, a;      # swap without a temporary
+      </script>
+      <ul class="plist">
+        <li>Scope is lexical and block-level.</li>
+        <li>Redeclaring a name in the same scope is an error; shadowing in an inner scope is allowed.</li>
+        <li>Functions and classes are values — store them, pass them, return them.</li>
+        <li>Destructuring: <span class="ic">let [a, b] = list;</span> and <span class="ic">let {a, b} = dict;</span> — value count must match the target count exactly.</li>
+      </ul>
+    </div>
+
+    <!-- 04 Operators -->
+    <div class="sec anchor-target" id="r-operators">
+      <div class="sec-head"><span class="sec-num">04</span><h2 class="sec-title">Operators</h2></div>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Level</th><th>Operators</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">1</td><td class="mono">() call · [] index/slice · . member</td></tr>
+          <tr><td class="mono">2</td><td class="mono">** (right-associative)</td></tr>
+          <tr><td class="mono">3</td><td class="mono">unary - · not</td></tr>
+          <tr><td class="mono">4</td><td class="mono">* / // %</td></tr>
+          <tr><td class="mono">5</td><td class="mono">+ -</td></tr>
+          <tr><td class="mono">6</td><td class="mono">&lt; &lt;= &gt; &gt;= in</td></tr>
+          <tr><td class="mono">7</td><td class="mono">== !=</td></tr>
+          <tr><td class="mono">8</td><td class="mono">and</td></tr>
+          <tr><td class="mono">9</td><td class="mono">or</td></tr>
+          <tr><td class="mono">10</td><td class="mono">? : ternary</td></tr>
+          <tr><td class="mono">11</td><td class="mono">= += -= *= /= //= %= **=</td></tr>
+        </tbody>
+      </table></div>
+      <h3 class="sub">Semantics worth knowing</h3>
+      <ul class="plist">
+        <li><span class="ic">/</span> always returns a float; <span class="ic">//</span> floor-divides and <span class="ic">%</span> is modulo with Python's floor semantics (<span class="ic">-7 // 2 == -4</span>, <span class="ic">-7 % 2 == 1</span>).</li>
+        <li><span class="ic">and</span>/<span class="ic">or</span> short-circuit and return the deciding operand: <span class="ic">nil or 8080 == 8080</span>.</li>
+        <li><span class="ic">**</span> is right-associative: <span class="ic">2 ** 3 ** 2 == 512</span>.</li>
+        <li><span class="ic">+</span> concatenates str + str and list + list; <span class="ic">*</span> repeats str/list by an int.</li>
+        <li><span class="ic">x in c</span> works on lists (element), dicts (key) and strings (substring).</li>
+        <li><span class="ic">==</span> is structural for list/dict/str, numeric across int/float (<span class="ic">1 == 1.0</span>), identity for functions and class instances.</li>
+        <li><span class="ic">d.a</span> is sugar for <span class="ic">d["a"]</span> when the key is a plain identifier — for reading and for assignment (<span class="ic">d.email = "x@y"</span> creates the key).</li>
+        <li>Assignment operators work on indexes, members and simple names: <span class="ic">xs[0] += 1</span>, <span class="ic">p.x *= 2</span>.</li>
+      </ul>
+    </div>
+
+    <!-- 05 Control flow -->
+    <div class="sec anchor-target" id="r-control">
+      <div class="sec-head"><span class="sec-num">05</span><h2 class="sec-title">Control flow</h2></div>
+      <script type="text/plain" class="cb-src" data-label="control.bk">
+if x > 3 { ... } elif x > 1 { ... } else { ... }   # parentheses optional
+
+for i in range(10) { ... }         # range(a, b, step) is a materialized int list
+for item in xs { ... }
+for k, v in d { ... }              # dict: each item is a [key, value] pair
+for i, v in enumerate(xs) { ... }  # pairs of [index, item]
+
+while cond { ... }
+break; continue;
+let y = x > 0 ? "pos" : "neg";     # ternary
+      </script>
+      <div class="callout warn">
+        <div class="callout-title">two-name loops destructure, they do not count</div>
+        A <span class="ic">for a, b in c</span> loop unpacks <em>each item</em> of <span class="ic">c</span> into two
+        names, exactly like <span class="ic">let a, b = item;</span>. Over a dict it binds key and value; over a list of
+        scalars it is a runtime error — use one variable, or wrap with <span class="ic">enumerate(xs)</span>.
+      </div>
+    </div>
+
+    <!-- 06 Functions -->
+    <div class="sec anchor-target" id="r-functions">
+      <div class="sec-head"><span class="sec-num">06</span><h2 class="sec-title">Functions</h2></div>
+      <script type="text/plain" class="cb-src" data-label="functions.bk">
+fn add(a, b = 0) { return a + b; }    # default parameters
+fn sum(*nums) { ... }                 # varargs: extras collected into a list
+add(b = 2, a = 1);                    # named arguments, any order
+let f = fn(x) { return x * 2; };      # anonymous function
+let g = |x| x * 2;                    # short lambda: single expression, implicit return
+      </script>
+      <ul class="plist">
+        <li>No <span class="ic">return</span> (or falling off the end) returns <span class="ic">nil</span>.</li>
+        <li>Closures capture variables <strong>by reference</strong>; each factory call yields independent captured state.</li>
+        <li>Recursion up to a frame limit of 200,000 — deeper calls raise <span class="ic">Error: stack overflow</span>.</li>
+        <li>Named arguments work <strong>everywhere</strong>: plain functions, lambdas, methods, constructors, static methods, builtins and native methods (<span class="ic">[3,1,2].sort(key = |v| -v)</span>, <span class="ic">round(2.567, n = 2)</span>).</li>
+        <li>Errors are precise: <span class="ic">greet() has no parameter 'zz'</span>, <span class="ic">greet() got multiple values for 'a'</span>, <span class="ic">greet() missing argument 'a'</span>.</li>
+      </ul>
+    </div>
+
+    <!-- 07 Collections -->
+    <div class="sec anchor-target" id="r-collections">
+      <div class="sec-head"><span class="sec-num">07</span><h2 class="sec-title">Collections</h2></div>
+
+      <h3 class="sub">list</h3>
+      <script type="text/plain" class="cb-src" data-label="list.bk">
+let xs = [3, 1, 4, 1, 5];
+xs[0]  xs[-1]  xs[1:3]  xs[::2]  xs[::-1]   # index, negative index, slice, step
+xs[0] = 9;
+let [a, b] = xs;                            # destructuring (counts must match)
+      </script>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Method</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">push pop insert remove clear</td><td>mutate in place; <span class="ic">pop()</span> errors on empty</td></tr>
+          <tr><td class="mono">sort(key) reverse</td><td>in place, stable sort</td></tr>
+          <tr><td class="mono">index count extend copy</td><td><span class="ic">index</span> errors if missing; <span class="ic">copy</span> is shallow</td></tr>
+          <tr><td class="mono">map filter reduce</td><td>take a function; <span class="ic">reduce(f, init = 0)</span> folds left-to-right</td></tr>
+          <tr><td class="mono">join(sep) len</td><td><span class="ic">join</span> stringifies each element</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 class="sub">dict</h3>
+      <script type="text/plain" class="cb-src" data-label="dict.bk">
+let d = {"a": 1};
+d["b"] = 2;  d.c = 3;                # .k sugar sets and gets
+let {a, b} = d;                      # destructure keys into variables
+      </script>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Method</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">keys values items</td><td>lists; iteration yields keys, <span class="ic">for k, v in d</span> yields pairs</td></tr>
+          <tr><td class="mono">get(k, df)</td><td>safe lookup — missing key otherwise raises <span class="ic">KeyError</span></td></tr>
+          <tr><td class="mono">has(k)</td><td>key membership</td></tr>
+          <tr><td class="mono">remove(k) clear</td><td><span class="ic">remove</span> deletes and returns the value</td></tr>
+          <tr><td class="mono">copy merge(o)</td><td><span class="ic">merge</span> copies <em>into</em> <span class="ic">d</span> in place, returns nil</td></tr>
+          <tr><td class="mono">len</td><td>number of keys</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3 class="sub">str</h3>
+      <div class="prose"><p>Immutable — every "mutating" method returns a new string.</p></div>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Method</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">upper lower strip</td><td>case &amp; whitespace</td></tr>
+          <tr><td class="mono">split(sep) join(sep)</td><td><span class="ic">"a,b".split(",")</span> → <span class="ic">["a", "b"]</span></td></tr>
+          <tr><td class="mono">replace(a, b) find(s)</td><td><span class="ic">find</span> returns -1 when absent</td></tr>
+          <tr><td class="mono">startswith endswith</td><td>prefix / suffix tests</td></tr>
+          <tr><td class="mono">repeat(n) chars</td><td><span class="ic">"ab".repeat(3)</span> → <span class="ic">"ababab"</span>; <span class="ic">chars()</span> → list of 1-char strings</td></tr>
+          <tr><td class="mono">len</td><td>length in code points</td></tr>
+        </tbody>
+      </table></div>
+      <div class="callout">
+        <div class="callout-title">no .format()</div>
+        Use interpolation instead: <span class="ic">"{x}"</span> — it does everything <span class="ic">format</span> would,
+        inside the string itself.
+      </div>
+
+      <h3 class="sub">comprehensions</h3>
+      <script type="text/plain" class="cb-src" data-label="comprehensions.bk">
+let squares = [x * x for x in range(6)];          # list
+let evens   = [x for x in range(10) if x % 2 == 0];
+let table   = {x: x ** 2 for x in range(5)};      # dict
+      </script>
+      <div class="prose"><p>One <span class="ic">for</span> clause and one optional <span class="ic">if</span>.
+      Nested loops inside a comprehension are not supported — use a nested <span class="ic">for</span> statement and
+      <span class="ic">push</span> instead.</p></div>
+    </div>
+
+    <!-- 08 Classes -->
+    <div class="sec anchor-target" id="r-classes">
+      <div class="sec-head"><span class="sec-num">08</span><h2 class="sec-title">Classes</h2></div>
+      <script type="text/plain" class="cb-src" data-label="classes.bk">
+class Animal {
+    fn init(name) { self.name = name; }
+    fn speak() { return "{self.name} makes a sound"; }
+    fn intro() { return "I am {self.name}: {self.speak()}"; }
+}
+
+class Dog extends Animal {
+    fn init(name, tricks = []) { super.init(name); self.tricks = tricks; }
+    fn speak() { return "{self.name} woofs"; }
+    static fn example() { return Dog("Rex"); }
+}
+
+let d = Dog("Rex");
+d.intro();          # I am Rex: Rex woofs   <- dynamic dispatch
+Dog.example();      # static methods are called on the class
+      </script>
+      <ul class="plist">
+        <li><span class="ic">init</span> is the constructor; instantiate with <span class="ic">ClassName(args)</span>, including named arguments.</li>
+        <li><span class="ic">self</span> is implicit in methods — never listed in the parameter list.</li>
+        <li>Single inheritance with <span class="ic">extends</span>; <span class="ic">super.init(...)</span> chains construction.</li>
+        <li>Fields come into existence on first assignment to <span class="ic">self.x</span>.</li>
+        <li><span class="ic">static fn</span> defines class-level functions, called on the class.</li>
+      </ul>
+      <h3 class="sub">Operator overloading</h3>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Method</th><th>Enables</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">add(o) sub(o) mul(o) div(o)</td><td class="mono">a + b · a - b · a * b · a / b</td></tr>
+          <tr><td class="mono">eq(o)</td><td class="mono">a == b · a != b</td></tr>
+          <tr><td class="mono">lt(o)</td><td class="mono">a &lt; b (and &lt;= combines with eq)</td></tr>
+          <tr><td class="mono">str()</td><td class="mono">str(x) · printing · interpolation</td></tr>
+          <tr><td class="mono">len()</td><td class="mono">len(x)</td></tr>
+          <tr><td class="mono">get(i) set(i, v)</td><td class="mono">x[i] · x[i] = v</td></tr>
+          <tr><td class="mono">iter()</td><td class="mono">for item in x (return a list of items)</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <!-- 09 Errors -->
+    <div class="sec anchor-target" id="r-errors">
+      <div class="sec-head"><span class="sec-num">09</span><h2 class="sec-title">Errors</h2></div>
+      <script type="text/plain" class="cb-src" data-label="errors.bk">
+try {
+    risky();
+} catch e {
+    print(e.message);
+} finally {
+    cleanup();          # always runs
+}
+throw Error("bad input");
+      </script>
+      <ul class="plist">
+        <li>Built-in classes: <span class="ic">Error TypeError ValueError IndexError KeyError NameError ZeroError IOError</span>.</li>
+        <li>Custom errors: <span class="ic">class ValidationError extends Error { }</span> — instances carry <span class="ic">message</span> and <span class="ic">line</span>.</li>
+        <li>Uncaught errors print a stack trace and exit with code 1.</li>
+        <li><span class="ic">catch</span> is matched by presence (any error), not by type — dispatch with <span class="ic">isinstance(e, MyError)</span>, rethrow with <span class="ic">throw e;</span>.</li>
+        <li><span class="ic">try/catch</span> composes with functions and closures: <span class="ic">fn safely(f, default) { try { return f(); } catch e { return default; } }</span>.</li>
+      </ul>
+    </div>
+
+    <!-- 10 Modules -->
+    <div class="sec anchor-target" id="r-modules">
+      <div class="sec-head"><span class="sec-num">10</span><h2 class="sec-title">Modules</h2></div>
+      <script type="text/plain" class="cb-src" data-label="imports.bk">
+import math;                        # stdlib module by name
+import "./lib/stats.bk" as stats;   # file module by path (relative to this file)
+from math import sqrt, pi;          # pull names directly
+import "./lib/stats.bk" as stats2;  # same resolved path -> same module object
+      </script>
+      <ul class="plist">
+        <li>Top-level <span class="ic">let const fn class import</span> names not starting with <span class="ic">_</span> are exported.</li>
+        <li><span class="ic">from</span> works with identifier (stdlib) module names; file modules are used through their <span class="ic">as</span> name.</li>
+        <li>Modules load <strong>once</strong>, cached by resolved path; import cycles are supported.</li>
+        <li>Exports are a snapshot taken when the module body finishes — rebinding a scalar afterwards is not visible through the import, but mutating an exported list/dict still works (shared objects).</li>
+        <li>Entry guard: <span class="ic">if __main__ { self_test(); }</span> runs only when the file is the entry.</li>
+      </ul>
+      <h3 class="sub">Standard library</h3>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Module</th><th>Contents</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">math</td><td>pi e sqrt sin cos tan log exp pow floor ceil — floor/ceil return ints</td><td><span class="mono" style="color:var(--green)">implemented</span></td></tr>
+          <tr><td class="mono">io os time json random re</td><td>file, process, time, JSON, RNG, regex</td><td><span class="mono" style="color:var(--muted)">planned</span></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <!-- 11 Builtins -->
+    <div class="sec anchor-target" id="r-builtins">
+      <div class="sec-head"><span class="sec-num">11</span><h2 class="sec-title">Built-ins</h2></div>
+      <div class="prose"><p>Available as plain globals, and additionally grouped under the <span class="ic">std</span>
+      namespace (same objects): <span class="ic">print len range enumerate zip str int float bool list dict type
+      min max sum abs round sorted any all isinstance exit input</span>.</p></div>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Function</th><th>Named params</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">print(...)</td><td></td><td>space-separated args + newline</td></tr>
+          <tr><td class="mono">input(prompt)</td><td></td><td>read a line from stdin</td></tr>
+          <tr><td class="mono">len(x)</td><td class="mono">x</td><td>str/list/dict or len() overload</td></tr>
+          <tr><td class="mono">range(a, b, step)</td><td></td><td>materialized int list; <span class="ic">range(10, 0, -3)</span> works</td></tr>
+          <tr><td class="mono">enumerate(x)</td><td class="mono">x</td><td><span class="ic">[[0, item], [1, item], ...]</span></td></tr>
+          <tr><td class="mono">zip(a, b)</td><td class="mono">a, b</td><td>pairs; stops at the shorter list</td></tr>
+          <tr><td class="mono">str() int() float() bool()</td><td class="mono">x</td><td>conversions (int from str is base-10 only)</td></tr>
+          <tr><td class="mono">list(x) dict(x)</td><td class="mono">x</td><td>shallow copies</td></tr>
+          <tr><td class="mono">type(x)</td><td class="mono">x</td><td>type name as a str</td></tr>
+          <tr><td class="mono">min(...) max(...)</td><td></td><td>varargs or a single list</td></tr>
+          <tr><td class="mono">sum(xs)</td><td class="mono">x, st</td><td><span class="ic">st</span> is the start value</td></tr>
+          <tr><td class="mono">abs(x)</td><td class="mono">x</td><td></td></tr>
+          <tr><td class="mono">round(x)</td><td class="mono">x, n</td><td>with n digits; without, returns an int</td></tr>
+          <tr><td class="mono">sorted(xs)</td><td class="mono">x, key</td><td>stable sort copy</td></tr>
+          <tr><td class="mono">any(xs) all(xs)</td><td class="mono">x</td><td>empty: any is false, all is true</td></tr>
+          <tr><td class="mono">isinstance(x, C)</td><td class="mono">x, c</td><td>class or built-in error class</td></tr>
+          <tr><td class="mono">exit(code)</td><td class="mono">code</td><td>terminate</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <!-- 12 Grammar -->
+    <div class="sec anchor-target" id="r-grammar">
+      <div class="sec-head"><span class="sec-num">12</span><h2 class="sec-title">Grammar (abridged EBNF)</h2></div>
+      <script type="text/plain" class="cb-src" data-label="grammar.ebnf">
+program       = stmt* ;
+stmt          = let | const | fn_decl | class_decl | if | for | while
+              | return | break | continue | try | throw | import
+              | block | expr_stmt ;
+let           = "let" target ("," target)* "=" expr ("," expr)* ";" ;
+target        = IDENT | "[" IDENT ("," IDENT)* "]" | "{" IDENT ("," IDENT)* "}" ;
+const         = "const" IDENT "=" expr ";" ;
+fn_decl       = "fn" IDENT "(" params? ")" block ;
+param         = ["*"] IDENT ["=" expr] ;
+class_decl    = "class" IDENT ["extends" IDENT] "{" member* "}" ;
+member        = ["static"] fn_decl ;
+if            = "if" expr block ("elif" expr block)* ("else" block)? ;
+for           = "for" IDENT ("," IDENT)? "in" expr block ;
+try           = "try" block "catch" IDENT block ("finally" block)? ;
+import        = "import" (IDENT | STRING) ("as" IDENT)? ";"
+              | "from" IDENT "import" IDENT ("," IDENT)* ";" ;
+expr          = assign ;
+assign        = ternary (ASSIGN_OP expr)? ;
+ternary       = or ("?" expr ":" expr)? ;
+postfix       = primary (call | index | member)* ;
+call          = "(" [expr ("," expr)* | IDENT "=" expr ("," ...)*] ")" ;
+index         = "[" [expr] [":" [expr] [":" [expr]]] "]" ;
+primary       = NUMBER | STRING | "true" | "false" | "nil" | IDENT | "self" | "super"
+              | "(" expr ")" | list | dict | lambda | comprehension ;
+lambda        = "fn" "(" params? ")" block | "|" params? "|" expr ;
+comprehension = "[" expr "for" IDENT "in" expr ["if" expr] "]"
+              | "{" expr ":" expr "for" IDENT "in" expr ["if" expr] "]" ;
+      </script>
+    </div>
+
+    <!-- 13 Limits -->
+    <div class="sec anchor-target" id="r-limits">
+      <div class="sec-head"><span class="sec-num">13</span><h2 class="sec-title">Known limits</h2></div>
+      <ul class="plist">
+        <li>Comprehensions support one loop and one filter — no nested loops.</li>
+        <li><span class="ic">from</span> import works for stdlib names only (<span class="ic">from math import sqrt</span>).</li>
+        <li>No <span class="ic">str.format</span>; no <span class="ic">e.trace</span> field (use <span class="ic">e.message</span> and <span class="ic">e.line</span>).</li>
+        <li>Mixed float / huge-int comparisons go through double conversion.</li>
+        <li>Native kwarg errors name the native (<span class="ic">get() has no parameter 'zz'</span>).</li>
+        <li>stdlib currently ships <span class="ic">math</span>; the other modules are on the roadmap.</li>
+        <li>Destructuring requires the value count to match the target count exactly.</li>
+      </ul>
+    </div>
+  </div>
+  <!-- ═══════════════ INTERNALS ═══════════════ -->
+  <div class="panel" id="tab-internals">
+    <div class="chip-index" data-chips></div>
+
+    <div class="prose" style="margin-top:20px">
+      <p>How Brisk works under the hood: the compilation pipeline, the bytecode container, the C++ VM's
+      memory model, and the optimizations that got the native interpreter ~105× ahead of the reference VM
+      on recursive fib(32).</p>
+    </div>
+
+    <!-- 01 Pipeline -->
+    <div class="sec anchor-target" id="i-pipeline">
+      <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">Pipeline</h2></div>
+      <div class="pipeline">
+        <div class="pipe-node"><div class="fn-name">prog.bk</div><div class="fn-sub">source</div></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node"><div class="fn-name">compiler.py</div><div class="fn-sub">single pass</div></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node accent"><div class="fn-name">prog.bkc</div><div class="fn-sub">bytecode</div></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node accent"><div class="fn-name">brisk</div><div class="fn-sub">C++17 VM</div></div>
+      </div>
+      <div class="pipeline">
+        <div class="pipe-node"><div class="fn-name">prog.bk</div><div class="fn-sub">source</div></div>
+        <div class="pipe-arrow">→</div>
+        <div class="pipe-node"><div class="fn-name">pyvm.py</div><div class="fn-sub">reference VM</div></div>
+      </div>
+      <div class="prose">
+        <p><span class="ic">compiler.py</span> is the single source of truth for opcodes — the C++ header
+        <span class="ic">runtime/opcodes.h</span> is generated from it (<span class="ic">tools/gen_opcodes.py</span>),
+        so the two opcode numbering schemes cannot drift. <span class="ic">pyvm.py</span>'s loader is the reference
+        implementation of the container format. The compiler is single-pass: functions and classes must be declared
+        before use at runtime, and the compiler resolves names, builds per-proto constant pools, and emits
+        line-info deltas as it walks the AST.</p>
+      </div>
+    </div>
+
+    <!-- 02 Bytecode -->
+    <div class="sec anchor-target" id="i-bytecode">
+      <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">The .bkc container</h2></div>
+      <script type="text/plain" class="cb-src" data-label="file layout — little-endian">
+"BKC\0" | u16 version=2 | u16 flags=0
+u32 nglobals | str[nglobals]           # global slot i = name i; first 32 are BUILTINS
+proto (entry)
+u32 nmodules                           # resolved module path -> index into entry protos
+(str path | u32 protoIndex)[nmodules]
+
+str    = u32 len | utf8 bytes
+proto  = str name | u8 nparams, nreq, nregs, flags
+         | str[nparams] param names
+         | u32 nk | const[nk]
+         | u32 ncode | u32 code[ncode]
+         | u32 nups | (u8 from_parent_local, u8 index)[nups]
+         | u32 nh | (u32 pc_start, pc_end, handler_pc, u8 catch_reg)[nh]
+         | u32 nic                     # inline-cache slots for this proto
+         | u32 nlines | (uleb dpc, uleb zigzag dline)[nlines]
+         | u32 nprotos | proto[nprotos]
+
+const  = 0: i64  | 1: f64 | 2: str
+       | 3: u32 n, str[n] (named-arg tuple)
+       | 4: str (decimal BigInt, normalized if it fits 48 bits)
+      </script>
+      <ul class="plist">
+        <li>Encoding: <span class="ic">op:8 A:8 B:8 C:8</span> (ABC) or <span class="ic">op:8 A:8 Bx:16</span> (ABx / signed sBx). Jump offsets are relative to the next instruction.</li>
+        <li>Constant pools are per proto, so the hot <span class="ic">k</span> pointer stays in a C++ local.</li>
+        <li>Module init protos are children of the entry proto; the module table names them by resolved path and is what <span class="ic">IMPORT</span> consults at run time.</li>
+        <li>Handler tables are ordered innermost-first; <span class="ic">finally</span> entries cover try and catch and rethrow from <span class="ic">catch_reg</span>.</li>
+        <li>Field names are 8-bit interned-constant indices; more than 255 distinct names in one function is a compile error.</li>
+        <li>Named-argument calls emit <span class="ic">CALLN</span> followed by <span class="ic">DATA</span> pointing at a named-arg tuple constant.</li>
+      </ul>
+      <h3 class="sub">Instruction families</h3>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Family</th><th>Ops</th></tr></thead>
+        <tbody>
+          <tr><td>movement</td><td class="mono">LOADK LOADKX ADDI ADDK… loads, globals, upvalues, CLOSE</td></tr>
+          <tr><td>arithmetic</td><td class="mono">+ - * / // % ** with K and immediate variants, Python semantics</td></tr>
+          <tr><td>compares &amp; jumps</td><td class="mono">EQ LT … fused jumps JNIL JNNIL JDEF</td></tr>
+          <tr><td>collections</td><td class="mono">NEWLIST APPEND NEWDICT GETI SETI SLICE UNPACK IN ITERPREP ITERNEXT</td></tr>
+          <tr><td>calls</td><td class="mono">CALL CALLN TAILCALL RETURN CLOSURE METHOD SELF</td></tr>
+          <tr><td>loops</td><td class="mono">FORPREP FORLOOP FORLOOP1 (counted fast path)</td></tr>
+          <tr><td>objects</td><td class="mono">GETF SETF + IC inline-cache slot word</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <!-- 03 VM -->
+    <div class="sec anchor-target" id="i-vm">
+      <div class="sec-head"><span class="sec-num">03</span><h2 class="sec-title">The C++ VM</h2></div>
+      <ul class="plist">
+        <li><strong>NaN-boxed values.</strong> Every value is one 64-bit word: 48-bit inline ints, raw doubles, heap pointers. Small ints never allocate.</li>
+        <li><strong>Interned immutable strings.</strong> The string table is weak; equality is pointer compare for interned names.</li>
+        <li><strong>Lua-style upvalues.</strong> Closures point at open cells that get closed when their frame exits (<span class="ic">CLOSE</span>).</li>
+        <li><strong>Tracing mark-sweep GC</strong> with a gray worklist, run only at VM safe points (<span class="ic">maybeGC</span> after CALL / CONCAT / CLOSURE / NEWLIST / NEWDICT / ITERPREP / SLICE) — so C++ locals need no rooting. <span class="ic">BRISK_GC_STRESS=1</span> forces collection at every safe point.</li>
+        <li><strong>Computed-goto dispatch,</strong> non-recursive Brisk→Brisk calls, real <span class="ic">TAILCALL</span>, depth limit 200,000.</li>
+        <li><strong>Natives can re-enter the interpreter</strong> (map/filter/reduce/sorted callbacks); while re-entered, GC is deferred and the outer loop sweeps at its next safe point.</li>
+        <li><strong>Dicts are insertion-ordered</strong> with open-addressing indexing; keys int/str/bool, hashing by value — so <span class="ic">2 ** 64</span> and the literal are the same key.</li>
+        <li>Python-parity reprs everywhere: <span class="ic">[1, "a"]</span> quotes nested strings, error messages match (<span class="ic">KeyError 'z'</span>, <span class="ic">'&lt;' not supported between instances of 'str' and 'int'</span>).</li>
+      </ul>
+    </div>
+
+    <!-- 04 Optimizations -->
+    <div class="sec anchor-target" id="i-opt">
+      <div class="sec-head"><span class="sec-num">04</span><h2 class="sec-title">Optimizations</h2></div>
+      <ul class="plist">
+        <li><span class="ic">FORLOOP1</span> — <span class="ic">for v in range(a, b)</span> with constant step 1 and no reassignment of <span class="ic">v</span> compiles so the counter <em>is</em> the loop variable: one fewer register write, no per-iteration copy, no step sign tests.</li>
+        <li><span class="ic">LICM</span> in <span class="ic">&lt;main&gt;</span> — loop bodies with no executed calls / throw / import and no try/catch get their referenced globals cached in registers for the whole loop, flushed at the exits.</li>
+        <li>Dispatch chain reordered so loop / arithmetic / global ops are tested first.</li>
+        <li>Inline-cache slots are emitted for <span class="ic">GETF/SETF/SELF</span> (currently NOPs — milestone 8).</li>
+      </ul>
+      <div class="table-scroll"><table class="ref-table">
+        <thead><tr><th>Benchmark</th><th>pyvm (reference)</th><th>brisk (C++ VM)</th></tr></thead>
+        <tbody>
+          <tr><td>fib(32), recursive</td><td class="mono">29.4 s</td><td class="mono" style="color:var(--green)">0.28 s (~105×)</td></tr>
+          <tr><td>bench/loop.bk (after LICM + FORLOOP1)</td><td class="mono">9.5 s / 5M iters</td><td class="mono">1941 → 1035 ms (777 ms after m4 refactor)</td></tr>
+          <tr><td>empty 50M-iteration loop</td><td class="mono">—</td><td class="mono">168 ms</td></tr>
+        </tbody>
+      </table></div>
+      <div class="prose"><p>Numbers measured on the development machine with the shipped benchmarks
+      (<span class="ic">bench/fib loop loopfn strbuild</span>); your mileage will vary with hardware.</p></div>
+    </div>
+
+    <!-- 05 Correctness -->
+    <div class="sec anchor-target" id="i-correctness">
+      <div class="sec-head"><span class="sec-num">05</span><h2 class="sec-title">Correctness</h2></div>
+      <ul class="plist">
+        <li><span class="ic">tests/run_diff.sh</span> compiles every test, runs it on both VMs, fails on the first differing byte. Suite: m3, loops, m4 (115 checks), m5, m6, m7, m8, m9 (61 BigInt checks), all.bk (105 checks).</li>
+        <li>Everything also passes under <span class="ic">BRISK_GC_STRESS=1</span> (GC at every safe point) and under ASan+UBSan.</li>
+        <li><span class="ic">demos/run.sh</span> runs the 8 demos cross-checked the same way.</li>
+        <li>Documented deviations are kept to a minimum: pyvm (Python dicts) accepts float dict keys, brisk raises <span class="ic">TypeError: unhashable key type float</span> — language.md specifies int/str/bool keys anyway.</li>
+      </ul>
+      <div id="build-cmd"></div>
+    </div>
+
+    <!-- 06 Roadmap -->
+    <div class="sec anchor-target" id="i-roadmap">
+      <div class="sec-head"><span class="sec-num">06</span><h2 class="sec-title">Roadmap</h2></div>
+      <ul class="plist">
+        <li>Shape-based instance layout + inline caches (IC slots are emitted but still NOPs).</li>
+        <li>Quickening; size-class allocator (objects are currently malloc'ed).</li>
+        <li>Live module bindings for the <span class="ic">IMPORT</span> snapshot semantics.</li>
+        <li>stdlib growth: <span class="ic">io os time json random re</span>.</li>
+        <li>Candidates for later: loop unrolling (~15% on tap, dispatch-bound), LICM for functions other than <span class="ic">&lt;main&gt;</span>, while-loop induction recognition.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ═══════════════ DEMOS ═══════════════ -->
+  <div class="panel" id="tab-demos">
+    <div class="prose">
+      <p>Eight runnable programs, one per feature area, straight from the repository's
+      <span class="ic">demos/</span> directory. Each one was executed on both virtual machines —
+      the Python reference VM and the C++ bytecode VM — and their outputs are byte-identical.
+      Click a demo to read its source and the captured output.</p>
+    </div>
+    <div style="margin-top:22px"></div>
+    <div class="blog">
+  <a class="blog-post" onclick="openDemo(0); return false;">
+  <span class="blog-post-title">Language basics <span style="color:var(--dim)">— variables, interpolation, operators, ternary, loops, truthiness</span></span>
+  <span class="blog-post-date">01_hello.bk · 27 lines out</span>
+</a>
+  <a class="blog-post" onclick="openDemo(1); return false;">
+  <span class="blog-post-title">Functions <span style="color:var(--dim)">— defaults, named args, varargs, lambdas, closures, recursion, higher-order fns</span></span>
+  <span class="blog-post-date">02_functions.bk · 17 lines out</span>
+</a>
+  <a class="blog-post" onclick="openDemo(2); return false;">
+  <span class="blog-post-title">Collections <span style="color:var(--dim)">— slices, comprehensions, destructuring, dict iteration, sorted(key = ...), zip/enumerate</span></span>
+  <span class="blog-post-date">03_collections.bk · 45 lines out</span>
+</a>
+  <a class="blog-post" onclick="openDemo(3); return false;">
+  <span class="blog-post-title">OOP <span style="color:var(--dim)">— inheritance, super, operator overloads, static methods, named args on constructors</span></span>
+  <span class="blog-post-date">04_classes.bk · 21 lines out</span>
+</a>
+  <a class="blog-post" onclick="openDemo(4); return false;">
+  <span class="blog-post-title">Modules <span style="color:var(--dim)">— file imports, from-import, stdlib math, std namespace, __main__ guard</span></span>
+  <span class="blog-post-date">05_modules.bk · 20 lines out</span>
+</a>
+  <a class="blog-post" onclick="openDemo(5); return false;">
+  <span class="blog-post-title">BigInt <span style="color:var(--dim)">— literals past 48 bits, exact factorials, floor semantics, dict keys by value</span></span>
+  <span class="blog-post-date">06_bigint.bk · 24 lines out</span>
+</a>
+  <a class="blog-post" onclick="openDemo(6); return false;">
+  <span class="blog-post-title">Errors <span style="color:var(--dim)">— throw, try/catch/finally, custom error classes, rethrow, safely() wrapper</span></span>
+  <span class="blog-post-date">07_errors.bk · 16 lines out</span>
+</a>
+  <a class="blog-post" onclick="openDemo(7); return false;">
+  <span class="blog-post-title">Everything at once <span style="color:var(--dim)">— word-frequency analyzer with a module, a class, sorting, and a BigInt checksum</span></span>
+  <span class="blog-post-date">08_showcase.bk · 24 lines out</span>
+</a>
+    </div>
+
+    <div class="callout ok" style="margin-top:26px">
+      <div class="callout-title">verified</div>
+      sh demos/run.sh — compiles every demo, runs it on both VMs, cross-checks every line, then prints the output.
+      All 8 pass on this build.
+    </div>
+
+    <div style="display:none" id="demo-data">
+<script type="text/plain" class="demo-code" data-key="01_hello">
+# 01 -- Hello Brisk: variables, strings, and control flow.
+# Run:  demos/run.sh 01   (or see README.md)
+
+# --- variables and basic types -------------------------------------------
+let name = "Brisk";           # mutable binding
+const VERSION = 1.0;          # immutable binding
+let count = 3;                # int (arbitrary precision)
+let scale = 2.5;              # float
+let ready = true;             # bool
+
+print("Hello, {name} v{VERSION}!");
+print("count={count} scale={scale} ready={ready}");
+
+# --- operators ------------------------------------------------------------
+# `/` always gives a float, `//` floor-divides, `%` is modulo, `**` is power.
+print("7 / 2   =", 7 / 2);
+print("7 // 2  =", 7 // 2);
+print("7 % 3   =", 7 % 3);
+print("2 ** 10 =", 2 ** 10);
+
+# `and`/`or` short-circuit and return the deciding operand (Python style).
+let port = nil;
+print("port =", port or 8080);
+
+# Ternary: cond ? a : b
+let n = 42;
+print(n % 2 == 0 ? "even" : "odd");
+
+# --- string interpolation and methods ------------------------------------
+let lang = "brisk";
+print("upper: " + lang.upper());
+print("slice: " + "abcdefgh"[2:5]);
+print("reversed: " + "abcdef"[::-1]);
+print("repeat: " + "-" * 20);
+print("contains 'is': ", "is" in lang);
+
+# --- control flow ----------------------------------------------------------
+let xs = [1, 2, 3, 4, 5, 6, 7, 8];
+let evens = [];
+let odds_sum = 0;
+
+for x in xs {
+    if x % 2 == 0 { evens.push(x); }
+    else { odds_sum += x; }
+}
+print("evens:", evens, " odd sum:", odds_sum);
+
+# while with break/continue
+let i = 0;
+let found = [];
+while true {
+    i += 1;
+    if i > 20 { break; }
+    if i % 3 != 0 { continue; }
+    found.push(i);
+}
+print("multiples of 3 up to 20:", found);
+
+# --- swap and multi-assign -------------------------------------------------
+let a, b = 1, 2;
+a, b = b, a;
+print("swapped:", a, b);
+
+# --- truthiness -------------------------------------------------------------
+# falsy: false, nil, 0, 0.0, "", [], {} -- everything else is truthy.
+for v in [0, 1, "", "x", [], [0], {}, {"a": 1}, nil, false, true] {
+    print("{v} is ", bool(v) ? "truthy" : "falsy");
+}
+</script>
+<script type="text/plain" class="demo-out" data-key="01_hello">
+$ brisk run demos/01_hello.bk    # pyvm & cppvm identical
+Hello, Brisk v1.0!
+count=3 scale=2.5 ready=true
+7 / 2   = 3.5
+7 // 2  = 3
+7 % 3   = 1
+2 ** 10 = 1024
+port = 8080
+even
+upper: BRISK
+slice: cde
+reversed: fedcba
+repeat: --------------------
+contains 'is':  true
+evens: [2, 4, 6, 8]  odd sum: 16
+multiples of 3 up to 20: [3, 6, 9, 12, 15, 18]
+swapped: 2 1
+0 is  falsy
+1 is  truthy
+ is  falsy
+x is  truthy
+[] is  falsy
+[0] is  truthy
+{} is  falsy
+{"a": 1} is  truthy
+nil is  falsy
+false is  falsy
+true is  truthy
+</script>
+<script type="text/plain" class="demo-code" data-key="02_functions">
+# 02 -- Functions: defaults, named args, varargs, lambdas, closures.
+# Run:  demos/run.sh 02
+
+# --- positional and default parameters -------------------------------------
+fn greet(name, greeting = "Hello", punctuation = "!") {
+    return "{greeting}, {name}{punctuation}";
+}
+print(greet("Ada"));
+print(greet("Grace", "Hi"));
+print(greet("Turing", punctuation = "?"));
+
+# --- named arguments ---------------------------------------------------------
+# Any call may pass arguments by name, in any order, mixing with positional.
+fn describe(title, width = 10, char = "-") {
+    return title + "\n" + char * width;
+}
+print(describe(width = 20, char = "=", title = "Report"));
+
+# --- varargs ------------------------------------------------------------------
+fn stats(*nums) {
+    # `*nums` collects extra positionals into a list
+    return {"n": len(nums), "sum": sum(nums), "min": min(nums), "max": max(nums)};
+}
+print(stats(3, 1, 4, 1, 5));
+print(stats(42));
+
+# --- anonymous functions and short lambdas -----------------------------------
+let square = fn(x) { return x * x; };     # full anonymous fn
+let cube = |x| x * x * x;                 # short lambda: single expression
+let hypot = |a, b| (a ** 2 + b ** 2) ** 0.5;
+
+print(square(8), cube(3), hypot(3, 4));
+
+# --- higher-order functions ---------------------------------------------------
+fn compose(f, g) { return |x| f(g(x)); }
+let inc = |x| x + 1;
+let dbl = |x| x * 2;
+let inc_dbl = compose(dbl, inc);
+print("compose:", inc_dbl(5));
+
+# map/filter/reduce are list methods
+let nums = [1, 2, 3, 4, 5, 6];
+let evens_doubled = nums.filter(|x| x % 2 == 0).map(|x| x * 2);
+let total = nums.reduce(|acc, x| acc + x, init = 100);
+print("filtered+mapped:", evens_doubled);
+print("reduced from 100:", total);
+
+# --- closures capture by reference --------------------------------------------
+fn make_counter(start = 0) {
+    let n = start;
+    return fn() { n += 1; return n; };   # captures `n` by reference
+}
+let c1 = make_counter();
+let c2 = make_counter(start = 100);
+print("c1:", c1(), c1(), c1());   # 1 2 3
+print("c2:", c2(), c2());         # 101 102
+
+# --- recursion -------------------------------------------------------------------
+fn fib(n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
+fn fact(n) { return n <= 1 ? 1 : n * fact(n - 1); }
+print("fib 1..10:", [fib(i) for i in range(1, 11)]);
+print("fact(10) =", fact(10));
+
+# functions are values: pass them around, sort by them, store in dicts
+let ops = {"add": |a, b| a + b, "mul": |a, b| a * b};
+print("ops:", ops["add"](3, 4), ops["mul"](3, 4));
+fn apply(f, x) { return f(x); }
+print("apply:", apply(cube, 3), apply(fn(x) { return x - 1; }, 10));
+</script>
+<script type="text/plain" class="demo-out" data-key="02_functions">
+$ brisk run demos/02_functions.bk    # pyvm & cppvm identical
+Hello, Ada!
+Hi, Grace!
+Hello, Turing?
+Report
+====================
+{"n": 5, "sum": 14, "min": 1, "max": 5}
+{"n": 1, "sum": 42, "min": 42, "max": 42}
+64 27 5.0
+compose: 12
+filtered+mapped: [4, 8, 12]
+reduced from 100: 121
+c1: 1 2 3
+c2: 101 102
+fib 1..10: [1, 1, 2, 3, 5, 8, 13, 21, 34, 55]
+fact(10) = 3628800
+ops: 7 12
+apply: 27 9
+</script>
+<script type="text/plain" class="demo-code" data-key="03_collections">
+# 03 -- Collections: lists, dicts, slices, comprehensions, sorting.
+# Run:  demos/run.sh 03
+
+# --- lists -------------------------------------------------------------------
+let xs = [3, 1, 4, 1, 5, 9, 2, 6];
+print("len:", len(xs), " first:", xs[0], " last:", xs[-1]);
+
+# slices: [start:end:step], negatives count from the end
+print("[2:5]  ", xs[2:5]);
+print("[:3]   ", xs[:3]);
+print("[-2:]  ", xs[-2:]);
+print("[::2]  ", xs[::2]);
+print("reversed", xs[::-1]);
+
+# mutating methods
+let ys = xs.copy();
+ys.sort();
+print("sorted:", ys);
+ys.reverse();
+print("reversed:", ys);
+ys.insert(2, 99);
+ys.remove(1);                       # removes first occurrence of value 1
+print("inserted+removed:", ys);
+print("index of 9:", xs.index(9), " count of 1:", xs.count(1));
+
+# + concatenates, * repeats; `in` tests membership
+print("concat:", [1, 2] + [3, 4]);
+print("repeat:", [0] * 4);
+print("9 in xs:", 9 in xs, " 7 in xs:", 7 in xs);
+
+# --- dicts ----------------------------------------------------------------------
+let user = {"name": "Ada", "year": 1815, "langs": ["math", "logic"]};
+user["born"] = "London";
+user.email = "ada@lovelace.uk";      # .key sugar for ["key"]
+print("name:", user.name, " year:", user["year"]);
+print("keys:", user.keys());
+print("values:", user.values());
+print("items:", user.items());
+print("get missing:", user.get("nick", "<none>"));
+print("has 'year':", user.has("year"));
+user.remove("born");
+print("after remove:", user.keys());
+
+# iteration: one loop variable = key, two = key,value pairs
+for k in user { print("key:", k); }
+for k, v in user { print("  {k} -> {v}"); }
+
+# --- comprehensions -----------------------------------------------------------------
+let squares = [x ** 2 for x in range(1, 8)];
+let even_squares = [x ** 2 for x in range(1, 8) if x % 2 == 0];
+let pairs = [];
+for x in [1, 2] { for y in ["a", "b"] { pairs.push([x, y]); } }
+let lookup = {x: x * x for x in range(5)};
+print("squares:", squares);
+print("even squares:", even_squares);
+print("pairs:", pairs);
+print("dict comp:", lookup);
+
+# --- destructuring ---------------------------------------------------------------------
+let [a, b, c] = [10, 20, 30];
+let {name, year} = user;
+print("list destructure:", a, b, c);
+print("dict destructure:", name, year);
+
+# --- zip and enumerate --------------------------------------------------------------------
+let names = ["ada", "grace", "alan"];
+let born = [1815, 1906, 1912];
+for i, pair in enumerate(zip(names, born)) {
+    print("{i}: {pair[0]} ({pair[1]})");
+}
+print("zip:", zip(names, born));
+
+# --- sorting with a key function (named arg `key`) ------------------------------------------
+let people = [
+    {"name": "Ada", "age": 36},
+    {"name": "Alan", "age": 41},
+    {"name": "Grace", "age": 45},
+    {"name": "Edsger", "age": 72},
+];
+print("by age:", sorted(people, key = |p| p["age"]));
+print("by name:", sorted(people, key = |p| p["name"]));
+let words = ["pear", "fig", "banana", "kiwi"];
+print("by length:", sorted(words, key = |w| len(w)));
+
+# --- strings join/split ------------------------------------------------------------------------
+print("join:", words.join(", "));
+print("split:", "a,b,,c".split(","));
+print("csv round trip:", [1, 2, 3].join(" | "));
+print("replace:", "hello world".replace("world", "brisk"));
+</script>
+<script type="text/plain" class="demo-out" data-key="03_collections">
+$ brisk run demos/03_collections.bk    # pyvm & cppvm identical
+len: 8  first: 3  last: 6
+[2:5]   [4, 1, 5]
+[:3]    [3, 1, 4]
+[-2:]   [2, 6]
+[::2]   [3, 4, 5, 2]
+reversed [6, 2, 9, 5, 1, 4, 1, 3]
+sorted: [1, 1, 2, 3, 4, 5, 6, 9]
+reversed: [9, 6, 5, 4, 3, 2, 1, 1]
+inserted+removed: [9, 6, 99, 5, 4, 3, 2, 1]
+index of 9: 5  count of 1: 2
+concat: [1, 2, 3, 4]
+repeat: [0, 0, 0, 0]
+9 in xs: true  7 in xs: false
+name: Ada  year: 1815
+keys: ["name", "year", "langs", "born", "email"]
+values: ["Ada", 1815, ["math", "logic"], "London", "ada@lovelace.uk"]
+items: [["name", "Ada"], ["year", 1815], ["langs", ["math", "logic"]], ["born", "London"], ["email", "ada@lovelace.uk"]]
+get missing: <none>
+has 'year': true
+after remove: ["name", "year", "langs", "email"]
+key: name
+key: year
+key: langs
+key: email
+  name -> Ada
+  year -> 1815
+  langs -> ["math", "logic"]
+  email -> ada@lovelace.uk
+squares: [1, 4, 9, 16, 25, 36, 49]
+even squares: [4, 16, 36]
+pairs: [[1, "a"], [1, "b"], [2, "a"], [2, "b"]]
+dict comp: {0: 0, 1: 1, 2: 4, 3: 9, 4: 16}
+list destructure: 10 20 30
+dict destructure: Ada 1815
+0: ada (1815)
+1: grace (1906)
+2: alan (1912)
+zip: [["ada", 1815], ["grace", 1906], ["alan", 1912]]
+by age: [{"name": "Ada", "age": 36}, {"name": "Alan", "age": 41}, {"name": "Grace", "age": 45}, {"name": "Edsger", "age": 72}]
+by name: [{"name": "Ada", "age": 36}, {"name": "Alan", "age": 41}, {"name": "Edsger", "age": 72}, {"name": "Grace", "age": 45}]
+by length: ["fig", "pear", "kiwi", "banana"]
+join: pear, fig, banana, kiwi
+split: ["a", "b", "", "c"]
+csv round trip: 1 | 2 | 3
+replace: hello brisk
+</script>
+<script type="text/plain" class="demo-code" data-key="04_classes">
+# 04 -- Classes: inheritance, operator overloading, named args, static methods.
+# Run:  demos/run.sh 04
+
+# --- a value class with operator overloads ------------------------------------
+class Vec2 {
+    fn init(x = 0, y = 0) { self.x = x; self.y = y; }
+
+    fn add(o)  { return Vec2(self.x + o.x, self.y + o.y); }
+    fn sub(o)  { return Vec2(self.x - o.x, self.y - o.y); }
+    fn mul(k)  { return Vec2(self.x * k, self.y * k); }       # Vec2 * scalar
+    fn eq(o)   { return self.x == o.x and self.y == o.y; }
+    fn lt(o)   { return self.x < o.x and self.y < o.y; }
+    fn str()   { return "({self.x}, {self.y})"; }
+    fn len()   { return 2; }
+    fn get(i)  { return i == 0 ? self.x : self.y; }
+}
+
+let a = Vec2(2, 3);
+let b = Vec2(5, -1);
+print("a + b =", a + b);
+print("a - b =", a - b);
+print("a * 3 =", a * 3);
+print("a == b:", a == b, "  a == Vec2(2,3):", a == Vec2(2, 3));
+print("a < b:", a < b, "  b < a:", b < a);
+print("a[0], a[1]:", a[0], a[1], " len(a):", len(a));
+print("str(a):", str(a));
+
+# --- inheritance and dynamic dispatch ------------------------------------------
+class Animal {
+    fn init(name) { self.name = name; }
+    fn speak() { return "{self.name} makes a sound"; }
+    fn intro() { return "I am {self.name}: {self.speak()}"; }  # dispatches to the subclass
+}
+
+class Dog extends Animal {
+    fn init(name, tricks = []) { super.init(name); self.tricks = tricks; }
+    fn speak() { return "{self.name} woofs"; }
+    fn learn(t) { self.tricks.push(t); return self; }
+}
+
+class Cat extends Animal {
+    fn speak() { return "{self.name} meows"; }
+}
+
+let zoo = [Dog("Rex", ["sit"]), Cat("Mia"), Animal("Blob")];
+for z in zoo { print(z.intro()); }
+print("Rex knows:", Dog("Rex", ["sit", "roll"]).tricks);
+
+# --- static methods and named args on constructors ------------------------------
+class Robot {
+    static fn make(name, purpose = "labor") {   # called on the class itself
+        return Robot(name, purpose);
+    }
+    fn init(name, purpose) { self.name = name; self.purpose = purpose; }
+    fn str() { return "Robot({self.name}, {self.purpose})"; }
+}
+print(Robot.make("Bender", purpose = "bending"));
+print(Robot.make(name = "R2"));
+
+# --- operator overload on a custom collection ------------------------------------
+class Playlist {
+    fn init(name) { self.name = name; self.songs = []; }
+    fn add(song) { self.songs.push(song); return self; }
+    fn addAll(songs) { for s in songs { self.songs.push(s); } return self; }
+    fn len() { return len(self.songs); }
+    fn get(i) { return self.songs[i]; }
+    fn iter() { return self.songs; }                 # enables for-in over the object
+    fn str() { return "{self.name}: {self.songs}"; }
+}
+
+let pl = Playlist("mix").add("Bloom").add("Paradiso").addAll(["Solar", "Nova"]);
+print(pl);
+print("tracks:", len(pl));
+let track_no = 0;
+for s in pl { print("  {track_no}. {s}"); track_no += 1; }   # iter() overload drives for-in
+
+# --- class as a namespace for grouping --------------------------------------------
+let total_mass = 0;
+let parts = [Vec2(1, 1), Vec2(2, 2), Vec2(3, 3)];
+for p in parts { total_mass += p.x + p.y; }
+print("total mass:", total_mass);
+print("sum of parts:", parts.reduce(|acc, v| acc + v, init = Vec2(0, 0)));
+</script>
+<script type="text/plain" class="demo-out" data-key="04_classes">
+$ brisk run demos/04_classes.bk    # pyvm & cppvm identical
+a + b = (7, 2)
+a - b = (-3, 4)
+a * 3 = (6, 9)
+a == b: false   a == Vec2(2,3): true
+a < b: false   b < a: false
+a[0], a[1]: 2 3  len(a): 2
+str(a): (2, 3)
+I am Rex: Rex woofs
+I am Mia: Mia meows
+I am Blob: Blob makes a sound
+Rex knows: ["sit", "roll"]
+Robot(Bender, bending)
+Robot(R2, labor)
+mix: ["Bloom", "Paradiso", "Solar", "Nova"]
+tracks: 4
+  0. Bloom
+  1. Paradiso
+  2. Solar
+  3. Nova
+total mass: 12
+sum of parts: (6, 6)
+</script>
+<script type="text/plain" class="demo-code" data-key="05_modules">
+# 05 -- Modules: file imports, the stdlib, and the __main__ guard.
+# Run:  demos/run.sh 05
+# Needs: demos/lib/stats.bk (relative imports resolve against this file's directory).
+
+# --- file import: whole module under one name ------------------------------------
+import "./lib/stats.bk" as stats;
+print("stats version:", stats.VERSION);
+print("mean:", stats.mean([1, 2, 3, 4, 5]));
+print("median:", stats.median([4, 1, 7, 3]));
+print("stdev:", stats.stdev([2, 4, 4, 4, 5, 5, 7, 9]));
+print("clamped mean:", stats.clamped_mean([1, 2, 100, 3, 4], lo = 0, hi = 10));
+
+# class exports work like any other name
+let s = stats.Sample([10, 20, 30], label = "temps");
+print(s);
+print("sample stdev:", s.stdev());
+
+# --- from-import: pull names directly (identifier modules, like stdlib math) ---------
+from math import sqrt, pi, floor;
+print("direct sqrt:", sqrt(144.0), "  pi:", pi, "  floor:", floor(9.8));
+
+# file modules are used through their module name:
+print("direct mean:", stats.mean([3, 3, 3]));
+print("direct variance:", stats.variance([1, 2, 3, 4]));
+
+# --- the stdlib math module ---------------------------------------------------------
+import math;
+print("pi =", math.pi, "  e =", math.e);
+print("sqrt(2) =", math.sqrt(2.0));
+print("floor/ceil:", math.floor(2.7), math.ceil(2.1));
+print("sin(pi/2) =", math.sin(math.pi / 2));
+print("log(e) =", math.log(math.e));
+
+# --- builtins are also grouped under `std` --------------------------------------------
+print("std.len:", std.len([1, 2, 3]), " std.math.sqrt:", std.math.sqrt(9.0));
+print("std.round:", std.round(3.14159, n = 2));
+
+# --- the __main__ guard ----------------------------------------------------------------
+# In the entry script `__main__` is true; in imported modules it is false,
+# so library files can carry a self-test/demo that does not run on import.
+if __main__ {
+    print("this is the entry script");
+    let hist = {};
+    for x in [1, 1, 2, 2, 2, 3] { hist[x] = (hist.get(x, 0) or 0) + 1; }
+    print("histogram:", hist);
+}
+
+# --- module identity: each module loads once, cached -----------------------------------
+import "./lib/stats.bk" as stats2;
+print("same module object:", stats.VERSION == stats2.VERSION);
+</script>
+<script type="text/plain" class="demo-out" data-key="05_modules">
+$ brisk run demos/05_modules.bk    # pyvm & cppvm identical
+stats version: 1.0.0
+mean: 3.0
+median: 3.5
+stdev: 2.0
+clamped mean: 2.5
+temps[3]: mean=20.0
+sample stdev: 8.16496580927726
+direct sqrt: 12.0   pi: 3.141592653589793   floor: 9
+direct mean: 3.0
+direct variance: 1.25
+pi = 3.141592653589793   e = 2.718281828459045
+sqrt(2) = 1.4142135623730951
+floor/ceil: 2 3
+sin(pi/2) = 1.0
+log(e) = 1.0
+std.len: 3  std.math.sqrt: 3.0
+std.round: 3.14
+this is the entry script
+histogram: {1: 2, 2: 3, 3: 1}
+same module object: true
+</script>
+<script type="text/plain" class="demo-code" data-key="06_bigint">
+# 06 -- BigInt: integers never overflow (beyond the 48-bit fast path).
+# Run:  demos/run.sh 06
+
+# --- literals just work -------------------------------------------------------------
+let two100 = 1267650600228229401496703205376;   # 2 ** 100
+print("2**100 =", two100);
+print("type is plain int:", type(two100), "  digits:", len(str(two100)));
+
+# --- arithmetic promotes automatically ------------------------------------------------
+let giga = 4294967296;                          # 2 ** 32
+print("square:", giga * giga);                  # 2 ** 64, exact
+print("power:", giga ** 8);                     # 2 ** 256
+print("mixed:", two100 + 140737488355328);      # small + big mixes fine
+print("subtract wraps to negative:", 140737488355328 - 140737488355329);
+
+# --- factorials blow past float precision ---------------------------------------------
+fn fact(n) { return n <= 1 ? 1 : n * fact(n - 1); }
+print("50! has {len(str(fact(50)))} digits:");
+print(fact(50));
+print("100! =", fact(100));
+
+# exactness where floats would round
+print("100! divisible by 99:", fact(100) / fact(99) == 100.0);
+print("100! // 99!:", fact(100) // fact(99));
+
+# --- comparisons stay exact -------------------------------------------------------------
+let a = 2 ** 100;
+let b = 10 ** 30;
+print("a > b:", a > b, "  b > a:", b > a, "  a - b =", a - b);
+print("equal across the boundary:", two100 == two100 * 1);
+
+# --- floor division and modulo follow Python's floor semantics ---------------------------
+print("big // 3:", two100 // 3);
+print("big % 3:", two100 % 3);
+print("-big // 3:", -two100 // 3);
+print("-big % 3:", -two100 % 3);
+
+# --- dict keys hash by value: 2**64 and the literal are the same key ----------------------
+let m = {};
+m[18446744073709551616] = "2^64";
+m[two100] = "2^100";
+print("keys:", m.keys());
+print("lookup by fresh literal:", m[1267650600228229401496703205376]);
+
+# --- strings of big numbers -----------------------------------------------------------------
+let big = 2 ** 128;
+print("2**128 =", big);
+print("first 10 digits:", str(big)[:10], " last 10:", str(big)[-10:]);
+print("interpolation: 2**128 = {big}");
+
+# --- huge powers are capped at 1e6 digits --------------------------------------------------
+let g = 2 ** 200;
+print("2**200 =", g);
+print("sum of 2**200 digits:", str(g).chars().map(|c| int(c)).reduce(|acc, d| acc + d, init = 0));
+</script>
+<script type="text/plain" class="demo-out" data-key="06_bigint">
+$ brisk run demos/06_bigint.bk    # pyvm & cppvm identical
+2**100 = 1267650600228229401496703205376
+type is plain int: int   digits: 31
+square: 18446744073709551616
+power: 115792089237316195423570985008687907853269984665640564039457584007913129639936
+mixed: 1267650600228229542234191560704
+subtract wraps to negative: -1
+50! has 65 digits:
+30414093201713378043612608166064768844377641568960512000000000000
+100! = 93326215443944152681699238856266700490715968264381621468592963895217599993229915608941463976156518286253697920827223758251185210916864000000000000000000000000
+100! divisible by 99: true
+100! // 99!: 100
+a > b: true   b > a: false   a - b = 267650600228229401496703205376
+equal across the boundary: true
+big // 3: 422550200076076467165567735125
+big % 3: 1
+-big // 3: -422550200076076467165567735126
+-big % 3: 2
+keys: [18446744073709551616, 1267650600228229401496703205376]
+lookup by fresh literal: 2^100
+2**128 = 340282366920938463463374607431768211456
+first 10 digits: 3402823669  last 10: 1768211456
+interpolation: 2**128 = 340282366920938463463374607431768211456
+2**200 = 1606938044258990275541962092341162602522202993782792835301376
+sum of 2**200 digits: 256
+</script>
+<script type="text/plain" class="demo-code" data-key="07_errors">
+# 07 -- Errors: throw, try/catch/finally, custom error classes.
+# Run:  demos/run.sh 07
+
+# --- built-in error classes -------------------------------------------------------
+fn divide(a, b) {
+    if b == 0 { throw ZeroError("division by zero"); }
+    return a / b;
+}
+
+print("10 / 4 =", divide(10, 4));
+try {
+    divide(1, 0);
+} catch e {
+    print("caught:", type(e), "-", e.message, "(line {e.line})");
+}
+
+# --- catch and inspect --------------------------------------------------------------
+fn failing() {
+    let xs = [1, 2, 3];
+    return xs[10];                       # IndexError
+}
+
+try {
+    failing();
+} catch e {
+    print("index problem:", e.message);
+}
+
+# missing keys, bad conversions
+try { let d = {}; let x = d["nope"]; } catch e { print("key problem:", e.message); }
+try { let n = int("abc"); } catch e { print("value problem:", e.message); }
+try { let s = 1 + "a"; } catch e { print("type problem:", e.message); }
+
+# --- finally always runs ------------------------------------------------------------
+fn attempt(b) {
+    let status = "started";
+    try {
+        return divide(10, b);
+    } catch e {
+        status = "recovered from {e.message}";
+        return status;
+    } finally {
+        print("  [finally: cleaning up]");
+    }
+}
+print("attempt(2):", attempt(2));
+print("attempt(0):", attempt(0));
+
+# --- custom error types: extend Error, catch by class ---------------------------------
+class ValidationError extends Error { }
+class RateLimitError extends Error {
+    fn init(retry_after) { super.init("rate limited"); self.retry_after = retry_after; }
+}
+
+fn submit(name, age) {
+    if len(name) == 0 { throw ValidationError("name must not be empty"); }
+    if age < 18 { throw ValidationError("age must be >= 18"); }
+    return "user {name} accepted";
+}
+
+for req in [["ada", 36], ["", 20], ["bob", 12]] {
+    try {
+        print(submit(req[0], req[1]));
+    } catch e {
+        print("rejected:", e.message);
+    }
+}
+
+# --- handlers can rethrow, and errors travel up the call stack -----------------------
+fn deep() { throw RateLimitError(30); }
+fn middle() { deep(); }                     # no handler here: it propagates
+fn caller() {
+    try { middle(); }
+    catch e {
+        if isinstance(e, RateLimitError) { print("limited; retry in {e.retry_after}s"); }
+        else { throw e; }                    # rethrow anything we cannot handle
+    }
+}
+caller();
+
+# try/catch is an expression-friendly structure: wrap a risky call
+fn safely(f, default) {
+    try { return f(); } catch e { return default; }
+}
+print("safely ok:", safely(fn() { return 21 * 2; }, 0));
+print("safely bad:", safely(fn() { return [1, 2][99]; }, "<failed>"));
+</script>
+<script type="text/plain" class="demo-out" data-key="07_errors">
+$ brisk run demos/07_errors.bk    # pyvm & cppvm identical
+10 / 4 = 2.5
+caught: ZeroError - division by zero (line 6)
+index problem: list index out of range
+key problem: 'nope'
+value problem: invalid int: 'abc'
+type problem: unsupported operand types: str ADD int
+  [finally: cleaning up]
+attempt(2): 5.0
+  [finally: cleaning up]
+attempt(0): recovered from division by zero
+user ada accepted
+rejected: name must not be empty
+rejected: age must be >= 18
+limited; retry in 30s
+safely ok: 42
+safely bad: <failed>
+</script>
+<script type="text/plain" class="demo-code" data-key="08_showcase">
+# 08 -- Showcase: a little word-frequency analyzer using the whole language.
+# Run:  demos/run.sh 08
+#
+# Pulls together: file imports, classes, operator overloads, comprehensions,
+# named args, sorting with a key, string methods, and BigInt arithmetic.
+
+import "./lib/stats.bk" as stats;
+
+const TEXT = "The quality of a program is not the absence of bugs. "
+    + "The quality of a program is the presence of clarity. "
+    + "Clarity is the presence of intent. "
+    + "The intent of a program is the program.";
+
+# --- tokenize and count ------------------------------------------------------------------
+fn analyze(text) {
+    let words = text.lower().replace(".", "").split(" ").filter(|w| w != "");
+    let counts = {};
+    for w in words { counts[w] = (counts.get(w, 0) or 0) + 1; }
+    return counts;
+}
+
+let counts = analyze(TEXT);
+print("{len(counts.keys())} distinct words in {len(TEXT)} characters of text");
+
+# --- rank words: sort dict items by count (stable on ties by word) --------------------------
+let ranked = sorted(counts.items(), key = |kv| -kv[1]);
+let width = ranked[0][1];
+
+print("");
+print("Top words");
+print("-" * (width + 14));
+for i, kv in enumerate(ranked) {
+    let word, freq = kv[0], kv[1];
+    let bar = "#" * freq;
+    print("{i + 1}.  {word}: {bar} ({freq})");
+}
+
+# --- a class wrapping the analysis, using BigInt for a checksum -------------------------------
+class Report {
+    fn init(counts) {
+        self.counts = counts;
+        self.items = sorted(counts.items(), key = |kv| -kv[1]);
+    }
+    fn total_words() { return sum(self.items.map(|kv| kv[1])); }
+    fn checksum() {
+        # positional encoding: sum(count * 100 ** (n - i)) -- exact, big
+        let n = len(self.items);
+        let acc = 0;
+        for i, kv in enumerate(self.items) { acc += kv[1] * 100 ** (n - i - 1); }
+        return acc;
+    }
+    fn summary() {
+        let freqs = self.items.map(|kv| kv[1]);
+        return stats.Sample(freqs, label = "word-freq");
+    }
+    fn top(k = 3) { return self.items[:k].map(|kv| kv[0]); }
+    fn iter() { return self.items; }
+}
+
+let r = Report(counts);
+print("");
+print("total words:", r.total_words());
+print("mean frequency:", r.summary().mean());
+print("top 3:", r.top());
+print("top 1 by named arg:", r.top(k = 1));
+print("checksum ({len(str(r.checksum()))} digits):", r.checksum());
+
+# --- the checksum is exactly reproducible -----------------------------------------------------
+let manual = 0;
+let n = len(r.items);
+for i, kv in enumerate(r.items) { manual += kv[1] * 100 ** (n - i - 1); }
+print("recomputed match:", r.checksum() == manual);
+print("2**128 fits right in: {2 ** 128 > r.checksum()}");
+</script>
+<script type="text/plain" class="demo-out" data-key="08_showcase">
+$ brisk run demos/08_showcase.bk    # pyvm & cppvm identical
+12 distinct words in 180 characters of text
+
+Top words
+---------------------
+1.  the: ####### (7)
+2.  of: ###### (6)
+3.  program: #### (4)
+4.  is: #### (4)
+5.  a: ### (3)
+6.  quality: ## (2)
+7.  presence: ## (2)
+8.  clarity: ## (2)
+9.  intent: ## (2)
+10.  not: # (1)
+11.  absence: # (1)
+12.  bugs: # (1)
+
+total words: 35
+mean frequency: 2.9166666666666665
+top 3: ["the", "of", "program"]
+top 1 by named arg: ["the"]
+checksum (23 digits): 70604040302020202010101
+recomputed match: true
+2**128 fits right in: true
+</script>
+    </div>
+  </div>
+
+  <div class="foot-note">
+    <span>brisk · dynamic · strongly typed · two VMs, one output</span>
+    <span>single-file site · no build step · <span style="color:var(--muted)">⌘K searches everything · the konami code works too</span></span>
+  </div>
+</div>
+<script>
+/* ══════════════════════════════════════════
+   STAR FIELD — connected, slow drift, no flicker
+══════════════════════════════════════════ */
+const canvas = document.getElementById('stars-canvas');
+const ctx = canvas.getContext('2d');
+let stars = [], shooters = [];
+let mouse = { x: 0, y: 0 };
+const MAX_DIST = 100;
+
+window.addEventListener('mousemove', e => {
+  mouse.x = e.clientX / window.innerWidth  - 0.5;
+  mouse.y = e.clientY / window.innerHeight - 0.5;
+});
+
+function resize() {
+  canvas.width  = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+
+function spawnStar(fromEdge) {
+  const layer = Math.random();
+  const speed = Math.random() * 0.04 + 0.01;
+  const angle = Math.random() * Math.PI * 2;
+  let x, y;
+  if (fromEdge) {
+    const side = Math.floor(Math.random() * 4);
+    if (side === 0)      { x = Math.random() * canvas.width;  y = -4; }
+    else if (side === 1) { x = canvas.width + 4;              y = Math.random() * canvas.height; }
+    else if (side === 2) { x = Math.random() * canvas.width;  y = canvas.height + 4; }
+    else                 { x = -4;                             y = Math.random() * canvas.height; }
+  } else {
+    x = Math.random() * canvas.width;
+    y = Math.random() * canvas.height;
+  }
+  return {
+    x, y,
+    r: layer * 1.1 + 0.25,
+    baseAlpha: Math.random() * 0.4 + 0.25,
+    twinkleMag: Math.random() * 0.07 + 0.02,
+    twinkleSpeed: Math.random() * 0.003 + 0.0008,
+    twinklePhase: Math.random() * Math.PI * 2,
+    vx: Math.cos(angle) * speed * (layer + 0.3),
+    vy: Math.sin(angle) * speed * (layer + 0.3),
+    layer,
+    alpha: 0,
+  };
+}
+
+function initStars() {
+  stars = [];
+  const count = Math.floor((canvas.width * canvas.height) / 5000);
+  for (let i = 0; i < count; i++) stars.push(spawnStar(false));
+}
+
+function spawnShooter() {
+  const startX = Math.random() * canvas.width * 1.2;
+  shooters.push({
+    x: startX, y: -10,
+    len: Math.random() * 120 + 60,
+    speed: Math.random() * 5 + 7,
+    angle: Math.PI / 4 + (Math.random() - 0.5) * 0.3,
+    alpha: 1,
+    fade: Math.random() * 0.012 + 0.01,
+  });
+}
+
+let animT = 0;
+
+function loop() {
+  animT += 0.016;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const n = stars.length;
+  const px = new Float32Array(n);
+  const py = new Float32Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const s = stars[i];
+    s.x += s.vx;
+    s.y += s.vy;
+    px[i] = s.x + mouse.x * s.layer * 18;
+    py[i] = s.y + mouse.y * s.layer * 18;
+    s.alpha = s.baseAlpha + Math.sin(animT * s.twinkleSpeed * 60 + s.twinklePhase) * s.twinkleMag;
+    s.alpha = Math.max(0.1, s.alpha);
+  }
+
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const dx = px[i] - px[j];
+      const dy = py[i] - py[j];
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < MAX_DIST) {
+        const proximity = (MAX_DIST - dist) / MAX_DIST;
+        const avgAlpha  = (stars[i].alpha + stars[j].alpha) * 0.5;
+        const lineAlpha = proximity * avgAlpha * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(px[i], py[i]);
+        ctx.lineTo(px[j], py[j]);
+        ctx.strokeStyle = `rgba(168,156,200,${lineAlpha.toFixed(3)})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  }
+
+  for (let i = n - 1; i >= 0; i--) {
+    const s = stars[i];
+    ctx.beginPath();
+    ctx.arc(px[i], py[i], s.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(210,205,230,${s.alpha.toFixed(3)})`;
+    ctx.fill();
+
+    if (s.x < -8 || s.x > canvas.width + 8 || s.y < -8 || s.y > canvas.height + 8) {
+      stars.splice(i, 1);
+      stars.push(spawnStar(true));
+    }
+  }
+
+  for (let i = shooters.length - 1; i >= 0; i--) {
+    const s = shooters[i];
+    const tx = Math.cos(s.angle) * s.len;
+    const ty = Math.sin(s.angle) * s.len;
+    const grad = ctx.createLinearGradient(s.x, s.y, s.x - tx, s.y - ty);
+    grad.addColorStop(0, `rgba(230,225,255,${s.alpha})`);
+    grad.addColorStop(1, `rgba(230,225,255,0)`);
+    ctx.beginPath();
+    ctx.moveTo(s.x, s.y);
+    ctx.lineTo(s.x - tx, s.y - ty);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    s.x += Math.cos(s.angle) * s.speed;
+    s.y += Math.sin(s.angle) * s.speed;
+    s.alpha -= s.fade;
+    if (s.alpha <= 0) shooters.splice(i, 1);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+function scheduleShooter() {
+  spawnShooter();
+  setTimeout(scheduleShooter, Math.random() * 5000 + 4000);
+}
+
+window.addEventListener('resize', () => { resize(); initStars(); });
+resize(); initStars();
+setTimeout(scheduleShooter, 2000);
+requestAnimationFrame(loop);
+
+/* ══════════════════════════════════════════
+   TYPEWRITER
+══════════════════════════════════════════ */
+const phrases = [
+  '> python-flavored semantics, c-style syntax',
+  '> NaN-boxed values, 48-bit inline ints',
+  '> register bytecode VM in c++17',
+  '> closures, classes, comprehensions',
+  '> one source, two machines, one output',
+];
+let twIdx = 0, twChar = 0, twDeleting = false, twPause = 0;
+const twEl = document.getElementById('tw-text');
+
+function typeStep() {
+  const phrase = phrases[twIdx];
+  if (twPause > 0) { twPause--; setTimeout(typeStep, 80); return; }
+  if (!twDeleting) {
+    twEl.textContent = phrase.slice(0, ++twChar);
+    if (twChar === phrase.length) { twDeleting = true; twPause = 28; }
+    setTimeout(typeStep, 60);
+  } else {
+    twEl.textContent = phrase.slice(0, --twChar);
+    if (twChar === 0) {
+      twDeleting = false;
+      twIdx = (twIdx + 1) % phrases.length;
+      twPause = 6;
+    }
+    setTimeout(typeStep, 30);
+  }
+}
+setTimeout(typeStep, 1200);
+
+/* ══════════════════════════════════════════
+   BRISK SYNTAX HIGHLIGHTER
+══════════════════════════════════════════ */
+const BRISK_KW = new Set(('let const fn class if elif else for in while break continue return try catch throw import from as and or not true false nil self super static __main__').split(' '));
+const BRISK_BI = new Set(('print input len range enumerate zip str int float bool list dict type min max sum abs round sorted any all isinstance exit std math').split(' '));
+
+function esc(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function hlBrisk(code) {
+  const re = /(\/\*[\s\S]*?\*\/)|(#[^\n]*)|("(?:[^"\\\n]|\\.)*")|('(?:[^'\\\n]|\\.)*')|(\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b|0[xX][0-9a-fA-F_]+|0[bB][01_]+)|([A-Za-z_][A-Za-z0-9_]*)|([\s\S])/g;
+  let out = '', m;
+  while ((m = re.exec(code)) !== null) {
+    const [tok, bc, lc, dq, sq, num, ident] = m;
+    if (bc) { out += `<span class="c">${esc(bc)}</span>`; continue; }
+    if (lc) { out += `<span class="c">${esc(lc)}</span>`; continue; }
+    if (dq || sq) {
+      // strings: highlight {expr} interpolation inside
+      const body = esc(dq || sq);
+      const withInterp = body.replace(/(\{[^{}]*\})/g, '<span class="i">$1</span>');
+      out += `<span class="s">${withInterp}</span>`;
+      continue;
+    }
+    if (num) { out += `<span class="n">${esc(num)}</span>`; continue; }
+    if (ident) {
+      const isCall = code[m.index + tok.length] === '(';
+      if (BRISK_KW.has(ident)) out += `<span class="k">${esc(ident)}</span>`;
+      else if (BRISK_BI.has(ident) && isCall) out += `<span class="b">${esc(ident)}</span>`;
+      else if (isCall) out += `<span class="f">${esc(ident)}</span>`;
+      else out += esc(ident);
+      continue;
+    }
+    if (/[\s]/.test(tok)) { out += esc(tok); continue; }
+    out += `<span class="p">${esc(tok)}</span>`;
+  }
+  return out;
+}
+
+function hlShell(code) {
+  return esc(code).split('\n').map(line => {
+    const t = line.trimStart();
+    if (t.startsWith('#')) return `<span class="shc">${line}</span>`;
+    const cm = line.indexOf(' # ');
+    if (cm > -1) return `<span class="sh">${line.slice(0, cm)}</span><span class="shc">${line.slice(cm)}</span>`;
+    return `<span class="sh">${line}</span>`;
+  }).join('\n');
+}
+
+function hlOut(code) {
+  return code.split('\n').map(line => {
+    if (line.startsWith('$')) return `<span class="sh">${esc(line)}</span>`;
+    return esc(line);
+  }).join('\n');
+}
+
+/* build codeblock DOM from <script type="text/plain"> templates */
+function makeCodeblock(srcText, label, kind, copyable) {
+  const wrap = document.createElement('div');
+  wrap.className = 'codeblock' + (kind === 'out' ? ' outblock' : '');
+  const head = document.createElement('div');
+  head.className = 'cb-head';
+  const lab = document.createElement('div');
+  lab.className = 'cb-label ' + (kind === 'out' ? 'out' : (kind === 'sh' ? 'cmd' : 'src'));
+  lab.innerHTML = `<span class="dot"></span>` + (kind === 'out' ? '' : '') + esc(label);
+  head.appendChild(lab);
+  if (copyable) {
+    const btn = document.createElement('button');
+    btn.className = 'cb-copy';
+    btn.textContent = 'Copy';
+    btn.onclick = () => {
+      navigator.clipboard.writeText(srcText).then(() => {
+        btn.textContent = '✓ Copied';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1800);
+      });
+    };
+    head.appendChild(btn);
+  }
+  wrap.appendChild(head);
+  const pre = document.createElement('pre');
+  pre.className = 'cb-pre';
+  pre.innerHTML = kind === 'out' ? hlOut(srcText) : (kind === 'sh' ? hlShell(srcText) : hlBrisk(srcText));
+  wrap.appendChild(pre);
+  return wrap;
+}
+
+function renderCodeblocks(root) {
+  root.querySelectorAll('script[type="text/plain"]').forEach(node => {
+    if (node.closest('#demo-data')) return;      // demos render on demand into the drawer
+    const cls = node.className || '';
+    if (cls.includes('cb-src')) {
+      const code = node.textContent.replace(/^\n/, '').replace(/\n\s*$/, '');
+      node.replaceWith(makeCodeblock(code, node.dataset.label || 'brisk', 'src', true));
+    } else if (cls.includes('cb-out')) {
+      const code = node.textContent.replace(/^\n/, '').replace(/\n\s*$/, '');
+      node.replaceWith(makeCodeblock(code, node.dataset.label || 'output', 'out', false));
+    } else if (cls.includes('cb-sh')) {
+      const code = node.textContent.replace(/^\n/, '').replace(/\n\s*$/, '');
+      node.replaceWith(makeCodeblock(code, node.dataset.label || 'terminal', 'sh', true));
+    }
+  });
+}
+
+/* shell snippets injected from JS data */
+function injectShell(id, code, label) {
+  const host = document.getElementById(id);
+  if (host) host.replaceWith(makeCodeblock(code, label, 'sh', true));
+}
+
+/* ══════════════════════════════════════════
+   TABS
+══════════════════════════════════════════ */
+function switchTab(id, btn, keepScroll) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('#main-nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  try { history.replaceState(null, '', '#' + id); } catch (e) {}
+  if (!keepScroll) window.scrollTo({ top: 0 });
+}
+
+function tabBtn(id) {
+  const idx = ['overview', 'guide', 'reference', 'internals', 'demos'].indexOf(id);
+  return document.querySelectorAll('#main-nav button')[idx];
+}
+
+/* jump to a section inside a tab */
+function jumpTo(tab, secId) {
+  switchTab(tab, tabBtn(tab), true);
+  setTimeout(() => {
+    const el = document.getElementById(secId);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
+}
+
+/* ══════════════════════════════════════════
+   CHIP INDEX + SCROLLSPY
+══════════════════════════════════════════ */
+function buildChipIndexes() {
+  document.querySelectorAll('[data-chips]').forEach(indexEl => {
+    const panel = indexEl.closest('.panel');
+    const secs = panel.querySelectorAll('.sec.anchor-target');
+    secs.forEach((sec, i) => {
+      const num = sec.querySelector('.sec-num');
+      const title = sec.querySelector('.sec-title');
+      const chip = document.createElement('button');
+      chip.className = 'chip';
+      chip.innerHTML = `<span class="n">${num.textContent}</span>${title.textContent}`;
+      chip.onclick = () => sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      chip.dataset.target = sec.id;
+      indexEl.appendChild(chip);
+    });
+  });
+}
+
+function scrollSpy() {
+  document.querySelectorAll('.panel.active').forEach(panel => {
+    const chips = panel.querySelectorAll('.chip[data-target]');
+    if (!chips.length) return;
+    let current = null;
+    chips.forEach(chip => {
+      const el = document.getElementById(chip.dataset.target);
+      if (el && el.getBoundingClientRect().top <= 120) current = chip;
+    });
+    chips.forEach(c => c.classList.toggle('active', c === current));
+  });
+}
+window.addEventListener('scroll', scrollSpy, { passive: true });
+
+/* ══════════════════════════════════════════
+   DEMOS
+══════════════════════════════════════════ */
+const DEMO_KEYS = ['01_hello','02_functions','03_collections','04_classes','05_modules','06_bigint','07_errors','08_showcase'];
+const DEMO_TOPICS = {
+  '01_hello':      '01 · Hello Brisk — language basics',
+  '02_functions':  '02 · Functions — defaults, named args, closures',
+  '03_collections':'03 · Collections — slices, comprehensions, destructuring',
+  '04_classes':    '04 · Classes — overloads, inheritance, statics',
+  '05_modules':    '05 · Modules — imports, stdlib, __main__',
+  '06_bigint':     '06 · BigInt — integers that never overflow',
+  '07_errors':     '07 · Errors — try/catch/finally, custom classes',
+  '08_showcase':   '08 · Showcase — word-frequency analyzer',
+};
+
+function demoText(key, cls) {
+  const node = document.querySelector(`#demo-data .${cls}[data-key="${key}"]`);
+  return node ? node.textContent.replace(/^\n/, '').replace(/\n\s*$/, '') : '';
+}
+
+function openDemo(idx) {
+  const key = DEMO_KEYS[idx];
+  const code = demoText(key, 'demo-code');
+  const out  = demoText(key, 'demo-out');
+
+  const codeHost = document.getElementById('dview-code');
+  codeHost.innerHTML = '';
+  codeHost.appendChild(makeCodeblock(code, key + '.bk', 'src', true));
+
+  const outHost = document.getElementById('dview-out');
+  outHost.innerHTML = '';
+  outHost.appendChild(makeCodeblock(out, 'identical on both VMs', 'out', false));
+
+  document.getElementById('drawer-title').textContent = DEMO_TOPICS[key];
+  document.getElementById('drawer-date').textContent = 'demos/' + key + '.bk · output byte-identical on pyvm + brisk';
+  switchDrawerView('code');
+
+  document.getElementById('post-drawer').classList.add('open');
+  document.getElementById('drawer-backdrop').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function switchDrawerView(which) {
+  document.getElementById('dtab-code').classList.toggle('active', which === 'code');
+  document.getElementById('dtab-out').classList.toggle('active', which === 'out');
+  document.getElementById('dview-code').classList.toggle('active', which === 'code');
+  document.getElementById('dview-out').classList.toggle('active', which === 'out');
+}
+
+function toggleFullscreen() {
+  const drawer = document.getElementById('post-drawer');
+  const isFs = drawer.classList.toggle('fullscreen');
+  document.getElementById('fs-icon-expand').style.display = isFs ? 'none' : '';
+  document.getElementById('fs-icon-shrink').style.display = isFs ? '' : 'none';
+  document.getElementById('fs-label').textContent = isFs ? 'Exit' : 'Fullscreen';
+}
+
+function closeDrawer() {
+  const drawer = document.getElementById('post-drawer');
+  drawer.classList.remove('open', 'fullscreen');
+  document.getElementById('drawer-backdrop').classList.remove('open');
+  document.getElementById('fs-icon-expand').style.display = '';
+  document.getElementById('fs-icon-shrink').style.display = 'none';
+  document.getElementById('fs-label').textContent = 'Fullscreen';
+  document.body.style.overflow = '';
+}
+
+/* ══════════════════════════════════════════
+   COMMAND PALETTE
+══════════════════════════════════════════ */
+const CMD_ITEMS = [
+  { section: 'Navigate', items: [
+    { icon: '~', label: 'Overview',   sub: 'what Brisk is, quickstart',  action: () => switchTab('overview', tabBtn('overview')) },
+    { icon: '»', label: 'Guide',      sub: 'the language, one step at a time', action: () => switchTab('guide', tabBtn('guide')) },
+    { icon: '≡', label: 'Reference',  sub: 'every rule and table',       action: () => switchTab('reference', tabBtn('reference')) },
+    { icon: '⚙', label: 'Internals',  sub: 'bytecode, VM, GC, numbers',  action: () => switchTab('internals', tabBtn('internals')) },
+    { icon: '▶', label: 'Demos',      sub: '8 runnable programs',        action: () => switchTab('demos', tabBtn('demos')) },
+  ]},
+  { section: 'Guide — beginners course', items: [
+    { icon: '§', label: '1 · Hello, World!',        sub: 'step 01', action: () => jumpTo('guide', 'g-hello') },
+    { icon: '§', label: '2 · Variables',            sub: 'step 02', action: () => jumpTo('guide', 'g-variables') },
+    { icon: '§', label: '3 · Numbers & math',       sub: 'step 03', action: () => jumpTo('guide', 'g-numbers') },
+    { icon: '§', label: '4 · Strings',              sub: 'step 04', action: () => jumpTo('guide', 'g-strings') },
+    { icon: '§', label: '5 · Making decisions',     sub: 'step 05', action: () => jumpTo('guide', 'g-decisions') },
+    { icon: '§', label: '6 · Logic & truthiness',   sub: 'step 06', action: () => jumpTo('guide', 'g-logic') },
+    { icon: '§', label: '7 · Loops',                sub: 'step 07', action: () => jumpTo('guide', 'g-loops') },
+    { icon: '§', label: '8 · Lists',                sub: 'step 08', action: () => jumpTo('guide', 'g-lists') },
+    { icon: '§', label: '9 · Dictionaries',         sub: 'step 09', action: () => jumpTo('guide', 'g-dicts') },
+    { icon: '§', label: '10 · Comprehensions',      sub: 'step 10', action: () => jumpTo('guide', 'g-comprehensions') },
+    { icon: '§', label: '11 · Functions',           sub: 'step 11', action: () => jumpTo('guide', 'g-functions') },
+    { icon: '§', label: '12 · Functions as values', sub: 'step 12', action: () => jumpTo('guide', 'g-fnvalues') },
+    { icon: '§', label: '13 · Classes & objects',   sub: 'step 13', action: () => jumpTo('guide', 'g-classes') },
+    { icon: '§', label: '14 · Errors',              sub: 'step 14', action: () => jumpTo('guide', 'g-errors') },
+    { icon: '§', label: '15 · Modules',             sub: 'step 15', action: () => jumpTo('guide', 'g-modules') },
+    { icon: '§', label: '16 · Big numbers',         sub: 'step 16', action: () => jumpTo('guide', 'g-bigint') },
+    { icon: '§', label: 'Where to go next',         sub: 'the finish line', action: () => jumpTo('guide', 'g-next') },
+  ]},
+  { section: 'Reference', items: [
+    { icon: '§', label: 'Values & types',    sub: 'reference', action: () => jumpTo('reference', 'r-values') },
+    { icon: '§', label: 'Operators',         sub: 'reference · precedence table', action: () => jumpTo('reference', 'r-operators') },
+    { icon: '§', label: 'Control flow',      sub: 'reference', action: () => jumpTo('reference', 'r-control') },
+    { icon: '§', label: 'Functions',         sub: 'reference · named args', action: () => jumpTo('reference', 'r-functions') },
+    { icon: '§', label: 'Collections',       sub: 'reference · methods', action: () => jumpTo('reference', 'r-collections') },
+    { icon: '§', label: 'Classes',           sub: 'reference · overloads', action: () => jumpTo('reference', 'r-classes') },
+    { icon: '§', label: 'Errors',            sub: 'reference', action: () => jumpTo('reference', 'r-errors') },
+    { icon: '§', label: 'Modules',           sub: 'reference · stdlib', action: () => jumpTo('reference', 'r-modules') },
+    { icon: '§', label: 'Built-ins',         sub: 'reference · full table', action: () => jumpTo('reference', 'r-builtins') },
+    { icon: '§', label: 'Grammar',           sub: 'reference · EBNF', action: () => jumpTo('reference', 'r-grammar') },
+    { icon: '§', label: 'Known limits',      sub: 'reference', action: () => jumpTo('reference', 'r-limits') },
+  ]},
+  { section: 'Internals', items: [
+    { icon: '§', label: 'Pipeline',          sub: 'internals', action: () => jumpTo('internals', 'i-pipeline') },
+    { icon: '§', label: 'The .bkc container', sub: 'internals · bytecode', action: () => jumpTo('internals', 'i-bytecode') },
+    { icon: '§', label: 'The C++ VM',        sub: 'internals · NaN-boxing, GC', action: () => jumpTo('internals', 'i-vm') },
+    { icon: '§', label: 'Optimizations',     sub: 'internals · FORLOOP1, LICM', action: () => jumpTo('internals', 'i-opt') },
+    { icon: '§', label: 'Correctness',       sub: 'internals · diff testing', action: () => jumpTo('internals', 'i-correctness') },
+    { icon: '§', label: 'Roadmap',           sub: 'internals', action: () => jumpTo('internals', 'i-roadmap') },
+  ]},
+  { section: 'Demos', items: DEMO_KEYS.map((k, i) => ({
+    icon: '#', label: DEMO_TOPICS[k].split('— ')[1] || k, sub: k + '.bk', action: () => openDemo(i),
+  }))},
+  { section: 'Actions', items: [
+    { icon: '⌥', label: 'Copy quickstart',   sub: 'compile + run',  action: () => { navigator.clipboard.writeText(QUICKSTART); } },
+    { icon: '⌥', label: 'Copy build + test', sub: 'make, diff suite', action: () => { navigator.clipboard.writeText(BUILD_CMD); } },
+  ]},
+];
+
+const QUICKSTART =
+`python3 compiler.py prog.bk     # compile to bytecode -> prog.bkc
+./brisk prog.bkc                # run on the bytecode VM (C++)
+
+python3 pyvm.py prog.bk         # or run the source directly (reference VM)`;
+
+const BUILD_CMD =
+`make                    # builds ./brisk (g++/clang++, C++17)
+sh tests/run_diff.sh     # differential suite: both VMs must agree
+sh demos/run.sh          # run all 8 demos, cross-checked`;
+
+let cmdOpen = false;
+let cmdSelected = 0;
+let cmdFiltered = [];
+
+function flatItems(filter) {
+  const all = CMD_ITEMS.flatMap(s => s.items);
+  if (!filter) return all;
+  const q = filter.toLowerCase();
+  return all.filter(i => i.label.toLowerCase().includes(q) || i.sub.toLowerCase().includes(q));
+}
+
+function renderPalette(filter) {
+  const list = document.getElementById('cmd-list');
+  cmdFiltered = flatItems(filter);
+  if (cmdSelected >= cmdFiltered.length) cmdSelected = 0;
+
+  if (!filter) {
+    let html = '';
+    let globalIdx = 0;
+    CMD_ITEMS.forEach(section => {
+      html += `<div class="cmd-section-label">${section.section}</div>`;
+      section.items.forEach(item => {
+        const sel = globalIdx === cmdSelected ? ' selected' : '';
+        html += `<div class="cmd-item${sel}" onclick="selectCmd(${globalIdx})">
+          <div class="cmd-item-icon">${item.icon}</div>
+          <span class="cmd-item-label">${item.label}</span>
+          <span class="cmd-item-sub">${item.sub}</span>
+        </div>`;
+        globalIdx++;
+      });
+    });
+    list.innerHTML = html;
+  } else {
+    if (!cmdFiltered.length) {
+      list.innerHTML = `<div style="padding: 20px 10px; font-size: 0.78rem; color: var(--muted); text-align: center;">No results for "${esc(filter)}"</div>`;
+      return;
+    }
+    list.innerHTML = cmdFiltered.map((item, i) => {
+      const sel = i === cmdSelected ? ' selected' : '';
+      return `<div class="cmd-item${sel}" onclick="selectCmd(${i})">
+        <div class="cmd-item-icon">${item.icon}</div>
+        <span class="cmd-item-label">${item.label}</span>
+        <span class="cmd-item-sub">${item.sub}</span>
+      </div>`;
+    }).join('');
+  }
+}
+
+function selectCmd(idx) {
+  const items = flatItems(document.getElementById('cmd-input').value);
+  if (items[idx]) {
+    items[idx].action();
+    closePaletteNow();
+  }
+}
+
+function openPalette() {
+  if (cmdOpen) return;
+  cmdOpen = true;
+  cmdSelected = 0;
+  document.getElementById('cmd-backdrop').classList.add('open');
+  document.getElementById('cmd-input').value = '';
+  renderPalette('');
+  setTimeout(() => document.getElementById('cmd-input').focus(), 50);
+  document.body.style.overflow = 'hidden';
+}
+
+function closePaletteNow() {
+  cmdOpen = false;
+  document.getElementById('cmd-backdrop').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function closePalette(e) {
+  if (e && e.target !== document.getElementById('cmd-backdrop')) return;
+  closePaletteNow();
+}
+
+document.getElementById('cmd-input').addEventListener('input', e => {
+  cmdSelected = 0;
+  renderPalette(e.target.value);
+});
+
+/* ══════════════════════════════════════════
+   KONAMI CODE EASTER EGG
+══════════════════════════════════════════ */
+const KONAMI = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+let konamiIdx = 0;
+
+const TERMINAL_LINES = [
+  { text: '$ brisk --version', delay: 0 },
+  { text: '<span class="dim">brisk vm 1.0 (x86-64, c++17) — bkc v2</span>', delay: 350 },
+  { text: '', delay: 500 },
+  { text: '$ brisk run secret.bk', delay: 700 },
+  { text: '<span class="green">✓ loaded 32 builtins, 0 warnings, 0 diffs</span>', delay: 1100 },
+  { text: '', delay: 1300 },
+  { text: '<span class="dim">// fun facts while we\'re here:</span>', delay: 1500 },
+  { text: '', delay: 1650 },
+  { text: '<span class="bright">inline_int_bits</span><span class="dim">:</span>    <span class="pink">48 (then it spills, never overflows)</span>', delay: 1750 },
+  { text: '<span class="bright">gc</span><span class="dim">:</span>              <span class="pink">mark-sweep @ safe points</span>', delay: 2000 },
+  { text: '<span class="bright">fib(32)</span><span class="dim">:</span>         <span class="pink">0.28 s  (pyvm: 29.4 s)</span>', delay: 2250 },
+  { text: '<span class="bright">tail_calls</span><span class="dim">:</span>       <span class="pink">real TAILCALL</span>', delay: 2500 },
+  { text: '<span class="bright">dict_key(2**64)</span><span class="dim">:</span>  <span class="pink">same as the literal</span>', delay: 2750 },
+  { text: '', delay: 2950 },
+  { text: '<span class="dim">// you found the secret. nice work.</span>', delay: 3100 },
+];
+
+function triggerKonami() {
+  const overlay = document.getElementById('konami-overlay');
+  const terminal = document.getElementById('konami-terminal');
+  terminal.innerHTML = '';
+  overlay.classList.add('active');
+  document.body.style.overflow = 'hidden';
+  TERMINAL_LINES.forEach((line, i) => {
+    const el = document.createElement('div');
+    el.className = 'konami-line';
+    el.innerHTML = line.text || '&nbsp;';
+    terminal.appendChild(el);
+    setTimeout(() => el.classList.add('show'), line.delay + 200);
+  });
+}
+
+function closeKonami() {
+  document.getElementById('konami-overlay').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+/* ══════════════════════════════════════════
+   GLOBAL KEYBOARD HANDLER
+══════════════════════════════════════════ */
+document.addEventListener('keydown', e => {
+  if (!cmdOpen) {
+    if (e.key === KONAMI[konamiIdx]) {
+      konamiIdx++;
+      if (konamiIdx === KONAMI.length) {
+        konamiIdx = 0;
+        triggerKonami();
+        return;
+      }
+    } else {
+      konamiIdx = e.key === KONAMI[0] ? 1 : 0;
+    }
+  }
+
+  if (e.key === 'Escape') {
+    if (document.getElementById('konami-overlay').classList.contains('active')) { closeKonami(); return; }
+    if (cmdOpen) { closePaletteNow(); return; }
+    closeDrawer();
+    return;
+  }
+
+  if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+    e.preventDefault();
+    if (cmdOpen) closePaletteNow();
+    else openPalette();
+    return;
+  }
+
+  if (cmdOpen) {
+    const items = flatItems(document.getElementById('cmd-input').value);
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      cmdSelected = (cmdSelected + 1) % items.length;
+      renderPalette(document.getElementById('cmd-input').value);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      cmdSelected = (cmdSelected - 1 + items.length) % items.length;
+      renderPalette(document.getElementById('cmd-input').value);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      selectCmd(cmdSelected);
+    }
+  }
+});
+
+/* ══════════════════════════════════════════
+   BOOT
+══════════════════════════════════════════ */
+injectShell('qs-code', QUICKSTART, 'run a program');
+injectShell('qs-build', BUILD_CMD, 'build & test');
+renderCodeblocks(document);
+buildChipIndexes();
+
+/* deep link: #tab / #tab/section */
+(function () {
+  const h = location.hash.replace('#', '');
+  if (!h) return;
+  const [tab, sec] = h.split('/');
+  if (['overview','guide','reference','internals','demos'].includes(tab)) {
+    switchTab(tab, tabBtn(tab), true);
+    if (sec) setTimeout(() => {
+      const el = document.getElementById(sec);
+      if (el) el.scrollIntoView();
+    }, 100);
+  }
+})();
+</script>
+</body>
+</html>
