@@ -1114,6 +1114,16 @@
       <div class="sec-head"><span class="sec-num">§</span><h2 class="sec-title">What it has</h2></div>
       <div class="projects">
         <div class="project-card">
+          <div class="project-title">Async and await</div>
+          <div class="project-desc">async fn makes a task and await takes its result. Tasks are cooperative and single-threaded, so waits overlap without threads in your program.</div>
+          <div class="project-tags"><span class="project-tag">async</span><span class="project-tag">tasks</span></div>
+        </div>
+        <div class="project-card">
+          <div class="project-title">Typed catch and stack traces</div>
+          <div class="project-desc">catch e: NotFound picks errors by class. An uncaught error shows the chain of calls that led to it, across files and awaited tasks.</div>
+          <div class="project-tags"><span class="project-tag">errors</span><span class="project-tag">debugging</span></div>
+        </div>
+        <div class="project-card">
           <div class="project-title">Two VMs, one output</div>
           <div class="project-desc">pyvm.py runs the source; compiler.py compiles it to .bkc bytecode for the C++ VM. run_diff.sh cross-checks every test and demo on both — output must be byte-identical.</div>
           <div class="project-tags"><span class="project-tag">C++17</span><span class="project-tag">differential testing</span></div>
@@ -1585,6 +1595,62 @@ age is 30
 bad input: age cannot be negative
 </script>
 
+      <div class="prose"><p>Name a class after <span class="ic">catch e:</span> to catch only that class and its subclasses, and use <span class="ic">A | B</span> to match either one. Clauses are tried in order, and a plain <span class="ic">catch e</span> must come last. The module this program imports:</p></div>
+<script type="text/plain" class="cb-src" data-label="lib/store.bk">
+class NotFound extends Error { }
+
+fn load(rows, i) {
+    return rows[i];
+}
+</script>
+<script type="text/plain" class="cb-src" data-label="typed.bk">
+import "./lib/store.bk" as store;
+
+fn load(id) {
+    if id == 1 { throw store.NotFound("no record " + str(id)); }
+    if id == 2 { throw ValueError("id must be odd"); }
+    if id == 3 { throw "oops"; }
+    return "record " + str(id);
+}
+
+for id in range(4) {
+    try {
+        print(load(id));
+    } catch e: store.NotFound {
+        print("missing:", e.message);
+    } catch e: IOError | ValueError {
+        print("bad input:", e.message);
+    } catch e {
+        print("something else:", e);
+    } finally {
+        print("done", id);
+    }
+}
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py typed.bk">
+record 0
+done 0
+missing: no record 1
+done 1
+bad input: id must be odd
+done 2
+something else: oops
+done 3
+</script>
+      <div class="prose"><p>If nothing catches an error, Brisk prints a stack trace with the outermost call first and exits with code 1. This program asks for a row that is not there:</p></div>
+<script type="text/plain" class="cb-src" data-label="app.bk">
+import "./lib/store.bk" as store;
+fn show(rows) { let row = store.load(rows, 5); print(row); }
+show([1, 2, 3]);
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py app.bk">
+Traceback (most recent call last):
+  at <main> (app.bk:3)
+  at show (app.bk:2)
+  at load (lib/store.bk:4)
+IndexError: list index out of range  (line 4)
+</script>
+
     </div>
 
     <div class="sec anchor-target" id="g-modules">
@@ -1636,9 +1702,63 @@ print(len(str(f)));                # how long is that?
 
     </div>
 
+    <div class="sec anchor-target" id="g-async">
+      <div class="sec-head"><span class="sec-num">17</span><h2 class="sec-title">Async &amp; await</h2></div>
+      <div class="prose"><p>Calling an <span class="ic">async fn</span> makes a <em>task</em>. <span class="ic">await</span> waits for it and gives back its result. Tasks take turns on one thread: a task starts only when the running code awaits something unfinished, so two sleeps can overlap.</p></div>
+<script type="text/plain" class="cb-src" data-label="async.bk">
+import task;
+
+async fn fetch(name, secs) {
+    await task.sleep(secs);
+    print("finished", name);
+    return name;
+}
+
+let a = fetch("slow", 0.2);    # makes a task; nothing runs yet
+let b = fetch("fast", 0.1);
+print("created");
+print(await a, await b);       # both sleep at once
+print([await t for t in [a, b]]);
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py async.bk">
+created
+finished fast
+finished slow
+slow fast
+["slow", "fast"]
+</script>
+      <div class="prose"><p>An error inside a task is thrown again at the <span class="ic">await</span>, so typed <span class="ic">catch</span> works as usual.</p></div>
+<script type="text/plain" class="cb-src" data-label="async_errors.bk">
+import task;
+
+async fn check(n) {
+    await task.sleep(0);
+    if n < 0 { throw ValueError("negative: " + str(n)); }
+    return n;
+}
+
+async fn main() {
+    let jobs = [check(1), check(-2)];
+    for job in jobs {
+        try {
+            print("ok", await job);
+        } catch e: ValueError {
+            print("failed", e.message);
+        }
+    }
+}
+
+await main();
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py async_errors.bk">
+ok 1
+failed negative: -2
+</script>
+    </div>
+
     <div class="sec anchor-target" id="g-next">
       <div class="sec-head"><span class="sec-num">→</span><h2 class="sec-title">Where to go next</h2></div>
-      <div class="prose"><p>You have now met the whole core language: values, decisions, loops, collections, functions, objects, errors and modules. The <strong>Reference</strong> tab holds every rule on one page — types, operators, methods, built-ins — and the <strong>Demos</strong> tab shows eight larger runnable programs.</p></div>
+      <div class="prose"><p>You have now met the whole core language: values, decisions, loops, collections, functions, objects, errors, modules and async. The <strong>Reference</strong> tab holds every rule on one page — types, operators, methods, built-ins — and the <strong>Demos</strong> tab shows eight larger runnable programs.</p></div>
       <div class="prose"><p>The best next step is a small project of your own. Save any snippet from this guide as <span class="ic">my_program.bk</span>, run it, change a line, run it again. Break it on purpose and read the error. That loop is how the language becomes yours.</p></div>
 
     </div>
@@ -1797,6 +1917,33 @@ while not rl.should_close() {
 rl.close();
 </script>
     </div>
+
+    <div class="sec anchor-target" id="m-task">
+      <div class="sec-head"><span class="sec-num">11</span><h2 class="sec-title">task</h2></div>
+      <div class="prose"><p><span class="ic">task.sleep(secs)</span> returns a task that finishes later. <span class="ic">await task.sleep(0)</span> gives other tasks one turn. <span class="ic">time.sleep</span> is different: it blocks every task.</p></div>
+<script type="text/plain" class="cb-src" data-label="task.bk">
+import task;
+
+async fn fetch(name, secs) {
+    await task.sleep(secs);
+    print("finished", name);
+    return name;
+}
+
+let a = fetch("slow", 0.2);    # makes a task; nothing runs yet
+let b = fetch("fast", 0.1);
+print("created");
+print(await a, await b);       # both sleep at once
+print([await t for t in [a, b]]);
+</script>
+<script type="text/plain" class="cb-out" data-label="$ brisk task.bkc">
+created
+finished fast
+finished slow
+slow fast
+["slow", "fast"]
+</script>
+    </div>
   </div>
 
   <!-- ═══════════════ REFERENCE ═══════════════ -->
@@ -1815,7 +1962,7 @@ rl.close();
         <li>Comments: <span class="ic"># line</span> and <span class="ic">/* block */</span>.</li>
         <li>Identifiers: <span class="ic">[A-Za-z_][A-Za-z0-9_]*</span>.</li>
         <li>Statements end with <span class="ic">;</span>. Blocks use <span class="ic">{}</span> — always required, even for one statement.</li>
-        <li>Keywords: <span class="ic">let const fn class if elif else for in while break continue return try catch throw import from as and or not true false nil self super __main__</span> (plus <span class="ic">static</span> on class members).</li>
+        <li>Keywords: <span class="ic">let const fn class if elif else for in while break continue return try catch throw import from as and or not true false nil self super async await __main__</span> (plus <span class="ic">static</span> on class members).</li>
         <li><span class="ic">__main__</span> is true in the entry file and false inside imported modules.</li>
         <li>String literals may use <span class="ic">"</span> or <span class="ic">'</span>; <span class="ic">\{</span> escapes a literal brace; UTF-8 throughout.</li>
       </ul>
@@ -1836,6 +1983,7 @@ rl.close();
           <tr><td class="mono">dict</td><td class="mono">{"a": 1}</td><td>mutable, insertion-ordered; keys: int/str/bool</td></tr>
           <tr><td class="mono">fn</td><td class="mono">fn(x) { ... } · |x| x * 2</td><td>first-class, closures</td></tr>
           <tr><td class="mono">class</td><td class="mono">class A { }</td><td>classes are values too</td></tr>
+          <tr><td class="mono">task</td><td class="mono">fetch("a")</td><td>made by calling an async fn</td></tr>
         </tbody>
       </table></div>
       <div class="prose">
@@ -1871,7 +2019,7 @@ a, b = b, a;      # swap without a temporary
         <tbody>
           <tr><td class="mono">1</td><td class="mono">() call · [] index/slice · . member</td></tr>
           <tr><td class="mono">2</td><td class="mono">** (right-associative)</td></tr>
-          <tr><td class="mono">3</td><td class="mono">unary - · not</td></tr>
+          <tr><td class="mono">3</td><td class="mono">unary - · not · await</td></tr>
           <tr><td class="mono">4</td><td class="mono">* / // %</td></tr>
           <tr><td class="mono">5</td><td class="mono">+ -</td></tr>
           <tr><td class="mono">6</td><td class="mono">&lt; &lt;= &gt; &gt;= in</td></tr>
@@ -2052,28 +2200,98 @@ Dog.example();      # static methods are called on the class
     <!-- 09 Errors -->
     <div class="sec anchor-target" id="r-errors">
       <div class="sec-head"><span class="sec-num">09</span><h2 class="sec-title">Errors</h2></div>
-      <script type="text/plain" class="cb-src" data-label="errors.bk">
+<script type="text/plain" class="cb-src" data-label="errors.bk">
+class NotFound extends Error { }
+
 try {
     risky();
+} catch e: NotFound {
+    print("missing:", e.message);
+} catch e: IOError | ValueError {
+    print("bad input:", e.message);
 } catch e {
-    print(e.message);
+    throw e;            # pass it on, keeping its stack trace
 } finally {
     cleanup();          # always runs
 }
-throw Error("bad input");
-      </script>
+</script>
       <ul class="plist">
         <li>Built-in classes: <span class="ic">Error TypeError ValueError IndexError KeyError NameError ZeroError IOError</span>.</li>
-        <li>Custom errors: <span class="ic">class ValidationError extends Error { }</span> — instances carry <span class="ic">message</span> and <span class="ic">line</span>.</li>
-        <li>Uncaught errors print a stack trace and exit with code 1.</li>
-        <li><span class="ic">catch</span> is matched by presence (any error), not by type — dispatch with <span class="ic">isinstance(e, MyError)</span>, rethrow with <span class="ic">throw e;</span>.</li>
-        <li><span class="ic">try/catch</span> composes with functions and closures: <span class="ic">fn safely(f, default) { try { return f(); } catch e { return default; } }</span>.</li>
+        <li>Custom errors: <span class="ic">class ValidationError extends Error { }</span>. Instances carry <span class="ic">message</span> and <span class="ic">line</span>.</li>
+        <li><span class="ic">catch e: Type</span> matches that class and its subclasses. <span class="ic">A | B</span> matches either. A type from a module is written with a dot: <span class="ic">catch e: store.NotFound</span>.</li>
+        <li>Clauses are tried in order. An untyped <span class="ic">catch e</span> takes anything and must be last. If nothing matches, <span class="ic">finally</span> runs and the error keeps going.</li>
+        <li>A thrown value that isn’t an instance (<span class="ic">throw &quot;oops&quot;</span>) only matches the untyped <span class="ic">catch e</span>.</li>
+        <li><span class="ic">throw e</span> inside a <span class="ic">catch</span> passes the error on with its original stack trace.</li>
       </ul>
+      <h3 class="sub">Stack traces</h3>
+      <div class="prose"><p>An uncaught error prints where it happened, outermost call first, and exits with code 1. File paths are relative to the entry file’s folder.</p></div>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py app.bk">
+Traceback (most recent call last):
+  at <main> (app.bk:3)
+  at show (app.bk:2)
+  at load (lib/store.bk:4)
+IndexError: list index out of range  (line 4)
+</script>
+      <ul class="plist">
+        <li>A tail call (<span class="ic">return f();</span>) reuses its caller’s frame, so the caller is left out and the line is marked <span class="ic">(tail calls hidden)</span>.</li>
+        <li>An error from an awaited task shows the awaiting frames, then <span class="ic">-- in the awaited task --</span>, then the task’s own frames.</li>
+        <li>Deep traces keep the outermost 10 and innermost 10 frames.</li>
+      </ul>
+    </div>
+
+    <!-- 10 Async -->
+    <div class="sec anchor-target" id="r-async">
+      <div class="sec-head"><span class="sec-num">10</span><h2 class="sec-title">Async</h2></div>
+<script type="text/plain" class="cb-src" data-label="async.bk">
+import task;
+
+async fn fetch(name, secs) {
+    await task.sleep(secs);
+    print("finished", name);
+    return name;
+}
+
+let a = fetch("slow", 0.2);    # makes a task; nothing runs yet
+let b = fetch("fast", 0.1);
+print("created");
+print(await a, await b);       # both sleep at once
+print([await t for t in [a, b]]);
+</script>
+      <ul class="plist">
+        <li><span class="ic">async fn</span> works for functions, methods, static methods and <span class="ic">async fn(x) { ... }</span>. <span class="ic">init</span> cannot be async.</li>
+        <li><span class="ic">await x</span> waits for task <span class="ic">x</span> and gives its result, or rethrows its error. A non-task is returned unchanged.</li>
+        <li>Tasks are cooperative and single-threaded. A task starts, and others get a turn, only when the running code awaits something unfinished.</li>
+        <li><span class="ic">task.sleep(secs)</span> returns a task that finishes later. <span class="ic">time.sleep</span> and file I/O block everything.</li>
+        <li>When the main program ends, unfinished tasks still run. An error from a task nobody awaited is then reported and the exit code is 1. An uncaught error in the main program stops everything at once.</li>
+        <li>Tasks awaiting each other in a cycle are reported as a deadlock.</li>
+      </ul>
+      <h3 class="sub">A trace through awaited tasks</h3>
+<script type="text/plain" class="cb-src" data-label="trace.bk">
+import task;
+async fn load(rows) {
+    await task.sleep(0);
+    return rows[5];
+}
+async fn main() {
+    let row = await load([1, 2]);
+    return row;
+}
+await main();
+</script>
+<script type="text/plain" class="cb-out" data-label="$ pyvm.py trace.bk">
+Traceback (most recent call last):
+  at <main> (trace.bk:10)
+  -- in the awaited task --
+  at main (trace.bk:7)
+  -- in the awaited task --
+  at load (trace.bk:4)
+IndexError: list index out of range  (line 4)
+</script>
     </div>
 
     <!-- 10 Modules -->
     <div class="sec anchor-target" id="r-modules">
-      <div class="sec-head"><span class="sec-num">10</span><h2 class="sec-title">Modules</h2></div>
+      <div class="sec-head"><span class="sec-num">11</span><h2 class="sec-title">Modules</h2></div>
       <script type="text/plain" class="cb-src" data-label="imports.bk">
 import math;                        # stdlib module by name
 import "./lib/stats.bk" as stats;   # file module by path (relative to this file)
@@ -2092,6 +2310,7 @@ import "./lib/stats.bk" as stats2;  # same resolved path -> same module object
         <thead><tr><th>Module</th><th>Contents</th><th>Status</th></tr></thead>
         <tbody>
           <tr><td class="mono">math</td><td>pi e sqrt sin cos tan log exp pow floor ceil — floor/ceil return ints</td><td><span class="mono" style="color:var(--green)">implemented</span></td></tr>
+          <tr><td class="mono">task</td><td>sleep</td><td><span class="mono" style="color:var(--green)">implemented</span></td></tr>
           <tr><td class="mono">io os time json random re image raylib</td><td>see the Modules tab</td><td><span class="mono" style="color:var(--green)">implemented</span></td></tr>
         </tbody>
       </table></div>
@@ -2099,7 +2318,7 @@ import "./lib/stats.bk" as stats2;  # same resolved path -> same module object
 
     <!-- 11 Builtins -->
     <div class="sec anchor-target" id="r-builtins">
-      <div class="sec-head"><span class="sec-num">11</span><h2 class="sec-title">Built-ins</h2></div>
+      <div class="sec-head"><span class="sec-num">12</span><h2 class="sec-title">Built-ins</h2></div>
       <div class="prose"><p>Available as plain globals, and additionally grouped under the <span class="ic">std</span>
       namespace (same objects): <span class="ic">print len range enumerate zip str int float bool list dict type
       min max sum abs round sorted any all isinstance exit input</span>.</p></div>
@@ -2129,7 +2348,7 @@ import "./lib/stats.bk" as stats2;  # same resolved path -> same module object
 
     <!-- 12 Grammar -->
     <div class="sec anchor-target" id="r-grammar">
-      <div class="sec-head"><span class="sec-num">12</span><h2 class="sec-title">Grammar (abridged EBNF)</h2></div>
+      <div class="sec-head"><span class="sec-num">13</span><h2 class="sec-title">Grammar (abridged EBNF)</h2></div>
       <script type="text/plain" class="cb-src" data-label="grammar.ebnf">
 program       = stmt* ;
 stmt          = let | const | fn_decl | class_decl | if | for | while
@@ -2138,24 +2357,27 @@ stmt          = let | const | fn_decl | class_decl | if | for | while
 let           = "let" target ("," target)* "=" expr ("," expr)* ";" ;
 target        = IDENT | "[" IDENT ("," IDENT)* "]" | "{" IDENT ("," IDENT)* "}" ;
 const         = "const" IDENT "=" expr ";" ;
-fn_decl       = "fn" IDENT "(" params? ")" block ;
+fn_decl       = ["async"] "fn" IDENT "(" params? ")" block ;
 param         = ["*"] IDENT ["=" expr] ;
 class_decl    = "class" IDENT ["extends" IDENT] "{" member* "}" ;
 member        = ["static"] fn_decl ;
 if            = "if" expr block ("elif" expr block)* ("else" block)? ;
 for           = "for" IDENT ("," IDENT)? "in" expr block ;
-try           = "try" block "catch" IDENT block ("finally" block)? ;
+try           = "try" block catch+ ("finally" block)? ;
+catch         = "catch" IDENT (":" name ("|" name)*)? block ;
+name          = IDENT ("." IDENT)* ;
 import        = "import" (IDENT | STRING) ("as" IDENT)? ";"
               | "from" IDENT "import" IDENT ("," IDENT)* ";" ;
 expr          = assign ;
 assign        = ternary (ASSIGN_OP expr)? ;
 ternary       = or ("?" expr ":" expr)? ;
+unary         = ("await" | "-" | "not") unary | postfix ["**" unary] ;
 postfix       = primary (call | index | member)* ;
 call          = "(" [expr ("," expr)* | IDENT "=" expr ("," ...)*] ")" ;
 index         = "[" [expr] [":" [expr] [":" [expr]]] "]" ;
 primary       = NUMBER | STRING | "true" | "false" | "nil" | IDENT | "self" | "super"
               | "(" expr ")" | list | dict | lambda | comprehension ;
-lambda        = "fn" "(" params? ")" block | "|" params? "|" expr ;
+lambda        = ["async"] "fn" "(" params? ")" block | "|" params? "|" expr ;
 comprehension = "[" expr "for" IDENT "in" expr ["if" expr] "]"
               | "{" expr ":" expr "for" IDENT "in" expr ["if" expr] "]" ;
       </script>
@@ -2163,8 +2385,10 @@ comprehension = "[" expr "for" IDENT "in" expr ["if" expr] "]"
 
     <!-- 13 Limits -->
     <div class="sec anchor-target" id="r-limits">
-      <div class="sec-head"><span class="sec-num">13</span><h2 class="sec-title">Known limits</h2></div>
+      <div class="sec-head"><span class="sec-num">14</span><h2 class="sec-title">Known limits</h2></div>
       <ul class="plist">
+        <li><span class="ic">await</span> cannot suspend inside a callback (<span class="ic">map</span>, <span class="ic">sort</span> keys, operator overloads, <span class="ic">init</span>) or a module’s top-level code.</li>
+        <li>Recursion inside a task is limited to 2,000 frames.</li>
         <li>Comprehensions support one loop and one filter — no nested loops.</li>
         <li><span class="ic">from</span> import works for stdlib names only (<span class="ic">from math import sqrt</span>).</li>
         <li>No <span class="ic">str.format</span>; no <span class="ic">e.trace</span> field (use <span class="ic">e.message</span> and <span class="ic">e.line</span>).</li>
@@ -2216,14 +2440,16 @@ comprehension = "[" expr "for" IDENT "in" expr ["if" expr] "]"
     <div class="sec anchor-target" id="i-bytecode">
       <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">The .bkc container</h2></div>
       <script type="text/plain" class="cb-src" data-label="file layout — little-endian">
-"BKC\0" | u16 version=2 | u16 flags=0
+"BKC\0" | u16 version=3 | u16 flags=0
 u32 nglobals | str[nglobals]           # global slot i = name i; first 32 are BUILTINS
 proto (entry)
 u32 nmodules                           # resolved module path -> index into entry protos
 (str path | u32 protoIndex)[nmodules]
 
 str    = u32 len | utf8 bytes
-proto  = str name | u8 nparams, nreq, nregs, flags
+proto  = str name | str qualified_name | str source_file   # last two feed stack traces
+         | u8 nparams, nreq, nregs
+         | u8 flags (bit0 varargs, bit1 method, bit2 static, bit3 async)
          | str[nparams] param names
          | u32 nk | const[nk]
          | u32 ncode | u32 code[ncode]
@@ -2254,6 +2480,7 @@ const  = 0: i64  | 1: f64 | 2: str
           <tr><td>compares &amp; jumps</td><td class="mono">EQ LT … fused jumps JNIL JNNIL JDEF</td></tr>
           <tr><td>collections</td><td class="mono">NEWLIST APPEND NEWDICT GETI SETI SLICE UNPACK IN ITERPREP ITERNEXT</td></tr>
           <tr><td>calls</td><td class="mono">CALL CALLN TAILCALL RETURN CLOSURE METHOD SELF</td></tr>
+          <tr><td>errors &amp; async</td><td class="mono">THROW ISA (typed catch) AWAIT</td></tr>
           <tr><td>loops</td><td class="mono">FORPREP FORLOOP FORLOOP1 (counted fast path)</td></tr>
           <tr><td>objects</td><td class="mono">GETF SETF + IC inline-cache slot word</td></tr>
         </tbody>
@@ -2269,6 +2496,7 @@ const  = 0: i64  | 1: f64 | 2: str
         <li><strong>Lua-style upvalues.</strong> Closures point at open cells that get closed when their frame exits (<span class="ic">CLOSE</span>).</li>
         <li><strong>Tracing mark-sweep GC</strong> with a gray worklist, run only at VM safe points (<span class="ic">maybeGC</span> after CALL / CONCAT / CLOSURE / NEWLIST / NEWDICT / ITERPREP / SLICE) — so C++ locals need no rooting. <span class="ic">BRISK_GC_STRESS=1</span> forces collection at every safe point.</li>
         <li><strong>Computed-goto dispatch,</strong> non-recursive Brisk→Brisk calls, real <span class="ic">TAILCALL</span>, depth limit 200,000.</li>
+        <li><strong>Cooperative tasks.</strong> Each task owns a value stack and frame list, which are swapped into the VM on a switch. Suspension happens only at <span class="ic">AWAIT</span> in the task’s outermost interpreter loop.</li>
         <li><strong>Natives can re-enter the interpreter</strong> (map/filter/reduce/sorted callbacks); while re-entered, GC is deferred and the outer loop sweeps at its next safe point.</li>
         <li><strong>Dicts are insertion-ordered</strong> with open-addressing indexing; keys int/str/bool, hashing by value — so <span class="ic">2 ** 64</span> and the literal are the same key.</li>
         <li>Python-parity reprs everywhere: <span class="ic">[1, "a"]</span> quotes nested strings, error messages match (<span class="ic">KeyError 'z'</span>, <span class="ic">'&lt;' not supported between instances of 'str' and 'int'</span>).</li>
@@ -3369,7 +3597,7 @@ setTimeout(typeStep, 1200);
 /* ══════════════════════════════════════════
    BRISK SYNTAX HIGHLIGHTER
 ══════════════════════════════════════════ */
-const BRISK_KW = new Set(('let const fn class if elif else for in while break continue return try catch throw import from as and or not true false nil self super static __main__').split(' '));
+const BRISK_KW = new Set(('let const fn class if elif else for in while break continue return try catch throw import from as and or not true false nil self super static async await __main__').split(' '));
 const BRISK_BI = new Set(('print input len range enumerate zip str int float bool list dict type min max sum abs round sorted any all isinstance exit std math').split(' '));
 
 function esc(s) {
